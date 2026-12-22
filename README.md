@@ -49,3 +49,32 @@ Landing page éditoriale et application web **Kortex Digital** dédiée à l'int
 
    ```bash
    pnpm install
+
+Configurer les variables d'environnement :
+
+Copie .env.example vers .env (jamais commité) et renseigne la connexion base de données ainsi que les éventuelles variables requises par src/server/db.ts.
+
+Préparer Prisma (si base active) :
+
+Bash
+pnpm prisma generate
+pnpm prisma migrate deploy
+pnpm prisma db seed
+Lancer le serveur de développement :
+
+Bash
+pnpm dev
+Scripts & contrôles qualité
+Bash
+pnpm lint
+pnpm typecheck
+pnpm build
+SEO, métadonnées & accessibilité
+Métadonnées dynamiques via generateMetadata (OpenGraph fr_FR, Twitter card, alternates, robots).
+
+Données structurées JSON-LD Organization, routes /robots.txt et /sitemap.xml.
+
+Navigation clavier (#main-content), contrastes et prise en charge de prefers-reduced-motion.
+
+Documentation interne
+Consulte docs/architecture.md, docs/specs.md, docs/testing.md et AGENTS.md pour les détails d'implémentation et conventions de contribution.
