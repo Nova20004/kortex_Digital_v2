@@ -1,0 +1,41 @@
+import { AppIcon } from "@/components/landing/AppIcons";
+import { HandArrow, HandNote } from "@/components/landing/Decor";
+import { ProjectFilters } from "@/components/landing/ProjectFilters";
+import { SectionHeading } from "@/components/landing/SectionHeading";
+import type { LandingProject } from "@/lib/content";
+
+export function Projects({ projects }: { projects: LandingProject[] }) {
+  return (
+    <section id="cas-clients" className="px-4 py-20 sm:py-24">
+      <div className="mx-auto max-w-6xl">
+        <p className="flex items-center justify-center gap-2">
+          <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#0f172a] bg-blue-200 text-[#0f172a] shadow-[3px_3px_0_#0f172a]">
+            <AppIcon name="crm" className="h-5 w-5" />
+          </span>
+          <HandNote className="text-2xl text-[var(--color-blue)]">Du concret, pas des promesses !</HandNote>
+        </p>
+        <div className="mt-3">
+          <SectionHeading title="Projets & Cas clients" highlight="Cas clients" tone="yellow" />
+        </div>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">
+          Chaque cas montre l&rsquo;écran tel que vos équipes l&rsquo;utilisent : vues Odoo pour les projets ERP,
+          scénarios et fil d&rsquo;activité pour les automatisations.
+        </p>
+        <p className="mt-6 flex items-center justify-center gap-2 text-[var(--color-odoo)]" aria-hidden="true">
+          <HandNote className="text-lg">filtrez par expertise</HandNote>
+          <HandArrow variant="down" className="h-9 w-6" />
+        </p>
+        <div className="mt-2">
+          <ProjectFilters projects={projects} />
+        </div>
+        <p className="mt-12 flex items-center justify-center gap-3 text-[var(--color-text)]" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="h-6 w-6 text-amber-400" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round">
+            <path d="m12 3 2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7Z" />
+          </svg>
+          <HandNote className="text-2xl">Mais attendez ! Ce n&rsquo;est pas tout.</HandNote>
+          <HandArrow variant="down" className="h-10 w-6 text-slate-400" />
+        </p>
+      </div>
+    </section>
+  );
+}

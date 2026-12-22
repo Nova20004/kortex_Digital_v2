@@ -1,0 +1,21 @@
+node_modules
+.next
+out
+dist
+coverage
+src/generated
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+public/uploads/*
+!public/uploads/.gitkeep
+
+# Next.js & local
+.next/
+out/
+node_modules/
+.env
+.env*.local
+*.pem

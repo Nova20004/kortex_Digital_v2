@@ -1,0 +1,117 @@
+"use client";
+
+import Image from "next/image";
+import { useMemo, useState } from "react";
+import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
+import { Sticker } from "@/components/landing/Decor";
+import { ProjectPreview } from "@/components/landing/ProjectPreview";
+import type { LandingProject, ProjectCategory } from "@/lib/content";
+
+type Filter = "ALL" | ProjectCategory;
+
+const PLACEHOLDER_PREFIX = "/images/projects/";
+
+const filters: { id: Filter; label: string }[] = [
+  { id: "ALL", label: "Tous" },
+  { id: "ODOO", label: "Odoo ERP" },
+  { id: "N8N", label: "n8n & Agents IA" },
+];
+
+const stacks: Record<ProjectCategory, { label: string; icon: AppIconName }[]> = {
+  ODOO: [
+    { label: "Ventes", icon: "sales" },
+    { label: "Inventaire", icon: "stock" },
+    { label: "Facturation", icon: "invoice" },
+  ],
+  N8N: [
+    { label: "n8n", icon: "workflow" },
+    { label: "Agent IA", icon: "agent" },
+    { label: "Odoo API", icon: "crm" },
+  ],
+};
+
+export function ProjectFilters({ projects }: { projects: LandingProject[] }) {
+  const [filter, setFilter] = useState<Filter>("ALL");
+
+  const visible = useMemo(() => {
+    if (filter === "ALL") return projects;
+    return projects.filter((project) => project.category === filter);
+  }, [filter, projects]);
+
+  return (
+    <div>
+      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Filtrer les cas clients">
+        {filters.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-pressed={filter === item.id}
+            onClick={() => setFilter(item.id)}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${
+              filter === item.id
+                ? "bg-[var(--color-odoo)] text-white"
+                : "border border-[var(--color-border)] bg-white text-[var(--color-text)] hover:border-[var(--color-odoo)]"
+            }`}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      <ul className="mt-10 grid gap-6 md:grid-cols-2">
+        {visible.map((project, index) => (
+          <li
+            key={project.id}
+            className="group flex flex-col overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-card)]"
+          >
+            <div className="relative overflow-hidden border-b border-[var(--color-border)]">
+              {project.coverImage.startsWith(PLACEHOLDER_PREFIX) ? (
+                <ProjectPreview project={project} />
+              ) : (
+                <Image
+                  src={project.coverImage}
+                  alt={`Illustration du cas ${project.title}`}
+                  width={960}
+                  height={600}
+                  className="h-60 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                />
+              )}
+            </div>
+            <div className="flex flex-1 flex-col p-6">
+              <Sticker
+                tone={project.category === "ODOO" ? "violet" : "blue"}
+                rotate={index % 2 === 0 ? "-rotate-2" : "rotate-2"}
+                className="mb-3 self-start"
+              >
+                {project.category === "ODOO" ? "Odoo ERP" : "n8n & Agents IA"}
+              </Sticker>
+              <h3 className="font-[family-name:var(--font-display)] text-xl font-bold">{project.title}</h3>
+              <p className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">{project.excerpt}</p>
+              <ul className="mt-4 flex flex-wrap gap-2" aria-label="Briques utilisées">
+                {stacks[project.category].map((item) => (
+                  <li
+                    key={item.label}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-bg-subtle)] px-2.5 py-1 text-xs font-medium text-slate-700"
+                  >
+                    <AppIcon name={item.icon} className="h-3.5 w-3.5" />
+                    {item.label}
+                  </li>
+                ))}
+              </ul>
+              <dl className="mt-auto grid grid-cols-2 gap-3 pt-5">
+                {project.metrics.map((metric) => (
+                  <div key={metric.label} className="rounded-2xl border border-dashed border-[var(--color-border)] px-3 py-2">
+                    <dt className="text-xs text-[var(--color-text-muted)]">{metric.label}</dt>
+                    <dd className="font-[family-name:var(--font-hand)] text-2xl font-bold text-[var(--color-odoo)]">
+                      {metric.value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}

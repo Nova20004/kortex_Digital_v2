@@ -1,0 +1,152 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+enum ProjectCategory {
+  ODOO
+  N8N
+}
+
+enum ProjectStatus {
+  DRAFT
+  PUBLISHED
+}
+
+enum LeadType {
+  DIAGNOSTIC
+  AUDIT
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  QUALIFIED
+  ARCHIVED
+}
+
+enum AnalyticsEventType {
+  PAGE_VIEW
+  SIMULATOR_VIEW
+  SIMULATOR_INTERACT
+}
+
+model User {
+  id           String     @id @default(cuid())
+  email        String     @unique
+  name         String
+  passwordHash String
+  role         Role       @default(VIEWER)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+  auditLogs    AuditLog[]
+  projects     Project[]  @relation("ProjectAuthor")
+
+  @@index([role])
+}
+
+model Project {
+  id          String          @id @default(cuid())
+  title       String
+  slug        String          @unique
+  excerpt     String
+  content     String
+  category    ProjectCategory
+  metrics     Json
+  coverImage  String?
+  status      ProjectStatus   @default(DRAFT)
+  sortOrder   Int             @default(0)
+  publishedAt DateTime?
+  authorId    String?
+  author      User?           @relation("ProjectAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  @@index([status, sortOrder])
+  @@index([category])
+  @@index([publishedAt])
+}
+
+model Lead {
+  id            String     @id @default(cuid())
+  name          String
+  email         String
+  company       String
+  phone         String?
+  message       String?
+  type          LeadType
+  status        LeadStatus @default(NEW)
+  internalNotes String?
+  consentAt     DateTime
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([status])
+  @@index([createdAt])
+  @@index([email])
+  @@index([type])
+}
+
+model SiteContent {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model RoiConfig {
+  id                    String   @id @default("default")
+  coefficient           Decimal  @db.Decimal(4, 3)
+  weeksPerYear          Int
+  minCollaborators      Int
+  maxCollaborators      Int
+  minHoursPerWeek       Int
+  maxHoursPerWeek       Int
+  defaultCollaborators  Int
+  defaultHoursPerWeek   Int
+  updatedAt             DateTime @updatedAt
+}
+
+model WebhookConfig {
+  id        String   @id @default("default")
+  url       String?
+  secret    String?
+  enabled   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actor      User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action     String
+  entityType String
+  entityId   String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([entityType, entityId])
+}
+
+model AnalyticsEvent {
+  id        String              @id @default(cuid())
+  type      AnalyticsEventType
+  path      String
+  sessionId String
+  createdAt DateTime            @default(now())
+
+  @@index([type, createdAt])
+  @@index([sessionId])
+}
