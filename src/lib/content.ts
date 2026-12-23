@@ -108,7 +108,7 @@ export const defaultRoi: RoiSettings = {
 export const defaultContent: LandingContent = {
   hero: {
     badge: "Odoo ERP • n8n / Make • Agents IA B2B",
-    titleLine1: "Pilotez votre entreprise sur",
+    titleLine1: "Passez votre entreprise en",
     titleLine2: "pilote automatique",
     subtitleBefore: "Intégration Odoo ERP & automatisation IA, ",
     subtitleHighlight: "sans friction",

@@ -25,7 +25,7 @@ describe("contenus par langue", () => {
     expect(enData.content.quote.text).toBe("English quote from the admin.");
     expect(frData.content.quote.text).not.toBe("English quote from the admin.");
     expect(enData.content.hero.titleLine1).toBe("Run your company on");
-    expect(frData.content.hero.titleLine1).toBe("Pilotez votre entreprise sur");
+    expect(frData.content.hero.titleLine1).toBe("Passez votre entreprise en");
   });
 
   it("sans locale, l'enregistrement vise le français ; une locale inconnue est refusée", async () => {

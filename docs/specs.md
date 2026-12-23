@@ -67,7 +67,7 @@ Mode clair / blanc dominant, inspiré d'Odoo.com et n8n.io. Reconstruction à pa
 ### 3.4 Copy hero (capture de référence)
 
 - Badge : `Odoo ERP • n8n / Make • Agents IA B2B`
-- Titre ligne 1 : `Pilotez votre entreprise sur`
+- Titre ligne 1 : `Passez votre entreprise en`
 - Titre ligne 2 manuscrite + marqueur : `pilote automatique`
 - Sous-titre manuscrit : `Intégration Odoo ERP & automatisation IA, sans friction !` (`sans friction` souligné bleu)
 - Chapô : `Nous connectons vos opérations sur Odoo ERP et automatisons vos flux critiques avec n8n, Make et l'IA, avec un interlocuteur senior dédié.`

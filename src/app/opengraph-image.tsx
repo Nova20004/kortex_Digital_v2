@@ -43,9 +43,9 @@ export default function OpengraphImage() {
 
         <div style={{ display: "flex", flexDirection: "column", gap: 24 }}>
           <div style={{ display: "flex", flexDirection: "column", fontSize: 68, fontWeight: 800, lineHeight: 1.05, letterSpacing: -2 }}>
-            <span>Pilotez votre entreprise</span>
+            <span>Passez votre entreprise</span>
             <span style={{ display: "flex" }}>
-              sur{" "}
+              en{" "}
               <span
                 style={{
                   marginLeft: 18,
