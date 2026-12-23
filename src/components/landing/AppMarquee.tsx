@@ -11,19 +11,41 @@ import {
 import { useEffect, useRef } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { SPRING_CARD, SPRING_POP } from "@/lib/motion";
 
 const PIXELS_PER_SECOND = 34;
 
-const apps: { label: string; icon: AppIconName; glow: string }[] = [
-  { label: "Fabrication", icon: "manufacturing", glow: "rgba(1,126,132,0.22)" },
-  { label: "Facturation", icon: "invoice", glow: "rgba(1,126,132,0.22)" },
-  { label: "Comptabilité", icon: "accounting", glow: "rgba(1,126,132,0.22)" },
-  { label: "n8n / Make", icon: "workflow", glow: "rgba(228,110,120,0.24)" },
-  { label: "Agents IA", icon: "agent", glow: "rgba(59,130,246,0.24)" },
-  { label: "WhatsApp", icon: "whatsapp", glow: "rgba(16,185,129,0.24)" },
-  { label: "Assistance", icon: "helpdesk", glow: "rgba(113,75,103,0.24)" },
-  { label: "Site Web", icon: "website", glow: "rgba(15,23,42,0.16)" },
+const COPY = {
+  fr: {
+    sectionLabel: "Écosystème connecté",
+    titleBefore: "Vos apps Odoo et vos outils,",
+    titleHighlight: "enfin connectés",
+    footnote: "Applications Odoo, plus de 400 connecteurs n8n / Make et vos API métier — sans double saisie.",
+    apps: ["Fabrication", "Facturation", "Comptabilité", "n8n / Make", "Agents IA", "WhatsApp", "Assistance", "Site Web"],
+  },
+  en: {
+    sectionLabel: "Connected ecosystem",
+    titleBefore: "Your Odoo apps and your tools,",
+    titleHighlight: "finally connected",
+    footnote: "Odoo apps, 400+ n8n / Make connectors and your business APIs — with no double entry.",
+    apps: ["Manufacturing", "Invoicing", "Accounting", "n8n / Make", "AI agents", "WhatsApp", "Helpdesk", "Website"],
+  },
+} satisfies Record<
+  Locale,
+  { sectionLabel: string; titleBefore: string; titleHighlight: string; footnote: string; apps: string[] }
+>;
+
+const apps: { icon: AppIconName; glow: string }[] = [
+  { icon: "manufacturing", glow: "rgba(1,126,132,0.22)" },
+  { icon: "invoice", glow: "rgba(1,126,132,0.22)" },
+  { icon: "accounting", glow: "rgba(1,126,132,0.22)" },
+  { icon: "workflow", glow: "rgba(228,110,120,0.24)" },
+  { icon: "agent", glow: "rgba(59,130,246,0.24)" },
+  { icon: "whatsapp", glow: "rgba(16,185,129,0.24)" },
+  { icon: "helpdesk", glow: "rgba(113,75,103,0.24)" },
+  { icon: "website", glow: "rgba(15,23,42,0.16)" },
 ];
 
 const card: Variants = {
@@ -36,12 +58,12 @@ const icon: Variants = {
   hover: { scale: 1.12, rotate: -6, transition: SPRING_POP },
 };
 
-function AppRow({ hidden = false }: { hidden?: boolean }) {
+function AppRow({ labels, hidden = false }: { labels: string[]; hidden?: boolean }) {
   return (
     <div aria-hidden={hidden || undefined} className="flex shrink-0 items-center gap-3.5 pr-3.5">
-      {apps.map((app) => (
+      {apps.map((app, index) => (
         <motion.div
-          key={`${hidden ? "dup-" : ""}${app.label}`}
+          key={`${hidden ? "dup-" : ""}${labels[index]}`}
           custom={app.glow}
           variants={card}
           initial="rest"
@@ -55,7 +77,7 @@ function AppRow({ hidden = false }: { hidden?: boolean }) {
           >
             <AppIcon name={app.icon} className="h-6 w-6" />
           </motion.span>
-          <span className="whitespace-nowrap text-xs font-semibold text-[var(--color-text)]">{app.label}</span>
+          <span className="whitespace-nowrap text-xs font-semibold text-[var(--color-text)]">{labels[index]}</span>
         </motion.div>
       ))}
     </div>
@@ -63,6 +85,8 @@ function AppRow({ hidden = false }: { hidden?: boolean }) {
 }
 
 export function AppMarquee() {
+  const locale = useLocale();
+  const t = COPY[locale];
   const reduce = useReducedMotion();
   const trackRef = useRef<HTMLDivElement>(null);
   const loopWidth = useRef(0);
@@ -92,15 +116,15 @@ export function AppMarquee() {
   const resume = () => speed.set(1);
 
   return (
-    <section aria-label="Écosystème connecté" className="relative mx-auto mt-10 max-w-6xl px-4 sm:px-6">
+    <section aria-label={t.sectionLabel} className="relative mx-auto mt-10 max-w-6xl px-4 sm:px-6">
       <MotionReveal
         variant="rise"
         className="rounded-3xl border border-[var(--color-border)] bg-white/60 px-4 py-8 backdrop-blur-xs sm:px-8 sm:py-10"
       >
         <p className="text-center font-[family-name:var(--font-hand)] text-3xl font-bold text-[var(--color-text)] sm:text-4xl">
-          Vos apps Odoo et vos outils,{" "}
+          {t.titleBefore}{" "}
           <HighlightMark tone="blue" delay={0.5} className="px-2">
-            enfin connectés
+            {t.titleHighlight}
           </HighlightMark>
         </p>
 
@@ -117,18 +141,18 @@ export function AppMarquee() {
         >
           {reduce ? (
             <div className="flex flex-wrap justify-center">
-              <AppRow />
+              <AppRow labels={t.apps} />
             </div>
           ) : (
             <motion.div ref={trackRef} className="flex w-max will-change-transform" style={{ x }}>
-              <AppRow />
-              <AppRow hidden />
+              <AppRow labels={t.apps} />
+              <AppRow labels={t.apps} hidden />
             </motion.div>
           )}
         </div>
 
         <p className="mt-6 text-center text-xs font-medium tracking-wide text-[var(--color-text-muted)] sm:text-sm">
-          Applications Odoo, plus de 400 connecteurs n8n / Make et vos API métier — sans double saisie.
+          {t.footnote}
         </p>
       </MotionReveal>
     </section>

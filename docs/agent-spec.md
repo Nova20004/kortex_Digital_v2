@@ -3,7 +3,7 @@
 Source : `docs/KORTEX_PHASE2_AGENT_PLAYBOOK.md`, confrontée à l'état réel du dépôt au 2026-12-23 (commit `ac6f4f4`).
 Documents de référence existants : `docs/specs.md`, `docs/architecture.md`, `docs/testing.md`.
 
-Statut : **Lots 1 à 3 validés ; Lot 4 livré (2026-12-23) : Phase 2 terminée, en attente de validation finale.** Écarts du Lot 1 : section 4.6 ; Lot 3 : section 4.7 ; Lot 4 : section 4.8.
+Statut : **Phase 2 validée et commitée (`d2a31a5`). Phase 3 : Lot 3A livré (i18n FR/EN, pages Cas clients et Tarification, compteur de vues), en attente de validation ; Lots 3B et 3C non démarrés.** Spec Phase 3 : section 8. Écarts Phase 2 : sections 4.6 à 4.8.
 
 ---
 
@@ -230,3 +230,47 @@ Liste blanche effectivement utilisée :
 - **Lot 2** : `POST /api/leads` (Zod + rate limit + honeypot), `DiagnosticModal` branché, `RoiSimulator` / `Projects` déjà alimentés par `getLandingData()` à vérifier.
 - **Lot 3** : `src/proxy.ts`, `/admin/login`, `/admin`, `/admin/content`, `/admin/projects`, `/admin/leads` + export CSV.
 - **Lot 4** : `/admin/settings` (HMAC + `AuditLog`), tests unitaires et d'intégration, rapport final.
+
+Ces lots sont livrés (Phase 2, commit `d2a31a5`).
+
+---
+
+## 8. Phase 3 — i18n, pages publiques, retours clients, CRM, refonte admin
+
+### 8.1 Charte (inchangée, non négociable)
+Mode clair / blanc dominant, micro-grille `page-dots`, `paper-grid`, accents `#714B67` / `#3B82F6` / `#10B981`, surlignages `.hl`, typographies Plus Jakarta Sans / Inter / Caveat / Patrick Hand, `<Logo />` conservé (légèrement agrandi dans l'admin au Lot 3C), `MotionReveal` et Framer Motion, zéro emoji, aucun thème sombre ni nouvelle palette.
+
+### 8.2 Décisions validées (2026-12-23)
+- **D4 — Routage** : français sans préfixe (`/`, `/cas-clients`, `/tarification`), anglais sous `/en` avec slugs traduits (`/en`, `/en/case-studies`, `/en/pricing`). Implémentation Next 16 recommandée : segment racine `src/app/[lang]` (`generateStaticParams` fr / en, `dynamicParams = false`) ; `src/proxy.ts` réécrit les URL françaises vers `/fr/...`, redirige `/fr/...` vers l'URL sans préfixe, et traduit les slugs anglais. `/` reste l'URL canonique française.
+- **D5 — Tarifs** : grille indicative « à partir de » proposée par l'agent, marquée indicative, centralisée dans `src/lib/pricing.ts`. Aucun achat ni bouton « acheter » : CTA de cadrage reliés à `DiagnosticModal` avec un résumé pré-rempli.
+- **D6 — Retours clients (avant le CRUD du Lot 3B)** : citation existante et métriques des projets, complétées d'exemples explicitement badgés « Exemple », centralisés dans `src/lib/testimonials.ts`, remplacés par la base au Lot 3B.
+- **D7 — Switch FR | EN dans l'admin** : interprété comme la langue du contenu édité (cookie `kortex_admin_locale`, utilisé par `/admin/content`, la version anglaise des projets et le lien « Voir le site »). L'interface admin reste en français.
+
+### 8.3 Lot 3A — périmètre
+1. i18n FR / EN : dictionnaires par composant (`copy[locale]`), `useLocale()` côté client, prop `locale` côté serveur ; `SiteContent` par locale de contenu (`fr-FR`, `en-US`) avec repli sur les contenus par défaut de chaque langue ; traductions anglaises optionnelles des projets (`Project.translations`). `<html lang>` correct par langue, `alternates` / hreflang (`fr-FR`, `en`, `x-default`) sur chaque page, `sitemap.xml` complet (3 pages x 2 langues), JSON-LD et `llms.txt` localisés. Switch FR | EN dans la Navbar (desktop et mobile) et dans l'admin.
+2. `/cas-clients` : retours clients, projets publiés filtrables (`ProjectFilters` réutilisé), satisfaction moyenne (%), CTA de cadrage.
+3. `/tarification` : formules Freelance / PME / Entreprise, bascule mensuel / annuel, calculateur de réduction de coûts (outils et services sélectionnés, nombre d'utilisateurs, coût horaire), CTA « Demander une proposition » ouvrant `DiagnosticModal` avec le résumé dans le message.
+4. Compteur de vues : `PAGE_VIEW` par page publique et par langue, `PROJECT_VIEW` par projet (carte visible au moins 1 s), une fois par session d'onglet, uniquement avec consentement « Mesure d'audience » ; KPIs dans `/admin` (vues par page sur 30 jours, projets les plus vus).
+
+### 8.4 Lot 3A — liste blanche
+- Création : `src/i18n/{config.ts,LocaleProvider.tsx}`, `src/app/[lang]/{layout,page,not-found}.tsx`, `src/app/[lang]/cas-clients/page.tsx`, `src/app/[lang]/tarification/page.tsx`, `src/app/fonts.ts`, `src/app/global-not-found.tsx`, `src/lib/{content-en,pricing,testimonials}.ts`, `src/components/landing/{LocaleSwitch,PageHero}.tsx`, `src/components/cases/*`, `src/components/pricing/*`, `src/components/admin/AdminLocaleSwitch.tsx`, migration `prisma/migrations/<timestamp>_phase3_i18n_views/`, tests unitaires et d'intégration associés.
+- Modification : `src/proxy.ts`, `src/app/admin/layout.tsx` (devient layout racine de l'admin : sans `CookieBanner`), `src/app/{sitemap,robots}.ts`, `src/app/llms.txt/route.ts`, `next.config.ts` (`experimental.globalNotFound` uniquement), `prisma/schema.prisma` et `prisma/seed.ts`, `src/lib/{content,faq,site}.ts`, `src/server/{landing,schemas,admin-data}.ts`, `src/server/actions/{content,projects}.ts`, `src/app/api/analytics/route.ts`, `src/components/analytics/AnalyticsTracker.tsx`, composants de `src/components/landing/*` et `src/components/ui/CookieBanner.tsx` pour les textes localisés et les liens (aucune section ajoutée, retirée ou réordonnée sur `/`), `src/components/seo/JsonLd.tsx`, pages et composants admin concernés (tableau de bord, contenu, projets, shell).
+- Déplacement (sans perte) : `src/app/page.tsx` vers `src/app/[lang]/page.tsx`, `src/app/layout.tsx` vers `src/app/[lang]/layout.tsx`, `src/app/not-found.tsx` vers `src/app/global-not-found.tsx`. La route `/` continue de servir la landing française.
+
+### 8.5 Lot 3A — liste noire
+`.env` ; suppression ou renommage de `Logo`, `Navbar`, `CookieBanner`, `AppMarquee`, `BeforeAfterArrow`, `MotionReveal`, `Footer` ; nouvelle section marketing sur `/` ; parcours d'achat, paiement ou bouton « acheter » ; faux avis présentés comme réels ; thème sombre ou nouvelle palette ; emojis.
+
+### 8.6 Contrats Lot 3A
+- `analyticsEventSchema` : `type` (`PAGE_VIEW` | `SIMULATOR_VIEW` | `SIMULATOR_INTERACT` | `PROJECT_VIEW`), `path` (liste blanche des 6 URL publiques), `sessionId`, `projectId?` (obligatoire pour `PROJECT_VIEW`, projet publié existant). `AnalyticsEvent` reçoit `locale` et `entityId`.
+- `Project.translations` (`Json?`) : `{ en?: { title?, excerpt?, metrics?: { label, value }[] } }`, validé par Zod dans l'action projet.
+- `updateSiteContentAction` : `locale` dans `fr-FR` | `en-US`.
+- Cache : `getLandingData(locale)` (clé de cache par locale, mêmes tags) ; les pages `[lang]` restent statiques (ISR 1 h) et sont revalidées par les mêmes Server Actions, qui revalident aussi `/cas-clients`, `/tarification` et leurs équivalents anglais.
+
+### 8.7 Lot 3A — écarts constatés pendant la réalisation
+- **Emplacements** : `PageHero` et `PublicShell` (cadre commun des pages publiques : navigation, pied de page, modale) sont dans `src/components/layout/` plutôt que `landing/`. `src/app/[lang]/not-found.tsx` n'a pas été créé : `global-not-found.tsx` (bilingue) couvre toutes les URL sans route, y compris sous `/en`.
+- **Fichiers modifiés hors liste blanche initiale, sans changement visuel** : `src/components/ui/MotionReveal.tsx` (balise `dl` autorisée, compteurs formatés selon la langue), `src/lib/motion.ts` (`formatNumber`, `formatFr` conservé), `src/server/revalidate.ts` (`revalidatePath("/[lang]", "layout")`), `src/server/admin-locale.ts` et `src/server/actions/admin-locale.ts` (cookie de langue admin), `src/i18n/LocaleProvider.tsx` étendu (`useCurrentPage`).
+- **Non modifiés** : `prisma/seed.ts` (les projets de démonstration reçoivent leur traduction anglaise par défaut via leur slug, sans écriture en base) et `src/app/robots.ts` (déjà conforme).
+- **Navbar** : liens « Cas clients » et « Tarification » ajoutés ; entre 1024 et 1280 px, le lien « Simulateur » est masqué (accessible via le menu Solutions et le pied de page) pour éviter un retour à la ligne.
+- **Open Graph** : l'image n'est plus héritée de `app/opengraph-image.tsx` dès qu'une page `[lang]` définit `openGraph` ; elle est déclarée explicitement (`ogImage`).
+- **Avertissement de build** : « metadataBase property in metadata export is not set », émis au pré-rendu alors que les trois layouts racines définissent `metadataBase`. Les URL générées sont correctes (même valeur que `siteUrl`). À surveiller, sans impact constaté.
+- **Satisfaction** : la citation éditable de la landing est affichée à 96 % (valeur fixe), les exemples à 90-94 %, tous badgés « Exemple » sauf la citation. À remplacer par les vrais retours du Lot 3B.

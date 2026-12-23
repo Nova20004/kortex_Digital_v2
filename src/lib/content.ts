@@ -1,3 +1,6 @@
+import type { Locale } from "@/i18n/config";
+import { defaultContentEn, defaultProjectsEn } from "@/lib/content-en";
+
 export type ProjectCategory = "ODOO" | "N8N" | "AI";
 
 export type ProjectMetric = {
@@ -266,6 +269,17 @@ export const defaultProjects: LandingProject[] = [
     publishedAt: "2026-09-02T00:00:00.000Z",
   },
 ];
+
+/** Contenu par défaut de chaque langue (repli si une clé `SiteContent` manque ou si la base est injoignable). */
+export function getDefaultContent(locale: Locale): LandingContent {
+  return locale === "en" ? defaultContentEn : defaultContent;
+}
+
+/** Projets de démonstration dans la langue demandée. */
+export function getDefaultProjects(locale: Locale): LandingProject[] {
+  if (locale !== "en") return defaultProjects;
+  return defaultProjects.map((project) => ({ ...project, ...defaultProjectsEn[project.id] }));
+}
 
 export function isProjectMetric(value: unknown): value is ProjectMetric {
   if (!value || typeof value !== "object") return false;

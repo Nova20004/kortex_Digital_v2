@@ -1,7 +1,6 @@
 "use server";
 
 import type { Prisma } from "@/generated/prisma/client";
-import { siteLocale } from "@/lib/site";
 import {
   type ActionState,
   GENERIC_ERROR_MESSAGE,
@@ -51,7 +50,7 @@ export async function updateSiteContentAction(_previous: ActionState, formData: 
 
   const parsed = siteContentSchema.safeParse({
     key: formData.get("key"),
-    locale: siteLocale,
+    locale: formData.get("locale") ?? undefined,
     value: readNested(formData, "value"),
   });
   if (!parsed.success) {
@@ -70,7 +69,13 @@ export async function updateSiteContentAction(_previous: ActionState, formData: 
     return { status: "error", message: GENERIC_ERROR_MESSAGE };
   }
 
-  await logAudit({ actorId: session.id, action: "siteContent.update", entityType: "siteContent", entityId: key });
+  await logAudit({
+    actorId: session.id,
+    action: "siteContent.update",
+    entityType: "siteContent",
+    entityId: key,
+    metadata: { locale },
+  });
   refreshLanding(["site-content"]);
   return { status: "success", message: "Section enregistrée et page publique mise à jour." };
 }
@@ -124,5 +129,5 @@ export async function revalidateSiteAction(): Promise<ActionState> {
 
   refreshLanding(["site-content", "roi-config", "projects"]);
   await logAudit({ actorId: session.id, action: "site.revalidate", entityType: "site" });
-  return { status: "success", message: "Page d'accueil et sitemap.xml régénérés." };
+  return { status: "success", message: "Pages publiques (FR et EN) et sitemap.xml régénérés." };
 }

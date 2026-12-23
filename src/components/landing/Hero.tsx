@@ -5,15 +5,65 @@ import { useRef } from "react";
 import { EditorWindow, HandArrow, HandNote, Sticker } from "@/components/landing/Decor";
 import { LeadCtaButton } from "@/components/landing/LeadCtaButton";
 import { HighlightMark } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import type { LandingContent } from "@/lib/content";
 import { AE_EASE, SPRING_POP, makeStagger } from "@/lib/motion";
 
-const workflowNodes = [
-  { label: "Webhook WhatsApp", tone: "bg-emerald-500" },
-  { label: "Agent IA : extraction", tone: "bg-indigo-500" },
-  { label: "Contrôle du stock", tone: "bg-amber-500" },
-  { label: "Odoo : créer le devis", tone: "bg-[var(--color-odoo)]" },
-];
+const workflowTones = ["bg-emerald-500", "bg-indigo-500", "bg-amber-500", "bg-[var(--color-odoo)]"];
+
+const COPY = {
+  fr: {
+    kicker: "Marre des ressaisies ?",
+    exclamation: " !",
+    points: ["Interlocuteur senior dédié", "Open source, zéro lock-in", "ROI chiffré avant de démarrer"],
+    executed: "Exécuté en 1,8 s",
+    workflowTitle: "n8n · commande_whatsapp",
+    workflowNodes: ["Webhook WhatsApp", "Agent IA : extraction", "Contrôle du stock", "Odoo : créer le devis"],
+    nightNote: "tourne même la nuit",
+    agentSticker: "Agent IA",
+    assistantTitle: "Odoo · Assistant commercial",
+    question: "Stock dispo pour la réf. A-212 ?",
+    aiLabel: "IA",
+    answer: " 142 unités en stock. Devis SO-0142 prêt, livraison jeudi.",
+    send: "Envoyer",
+    edit: "Modifier",
+  },
+  en: {
+    kicker: "Tired of re-keying data?",
+    exclamation: "!",
+    points: ["Dedicated senior point of contact", "Open source, zero lock-in", "ROI quantified before kickoff"],
+    executed: "Ran in 1.8 s",
+    workflowTitle: "n8n · whatsapp_order",
+    workflowNodes: ["WhatsApp webhook", "AI agent: extraction", "Stock check", "Odoo: create quotation"],
+    nightNote: "runs even at night",
+    agentSticker: "AI agent",
+    assistantTitle: "Odoo · Sales assistant",
+    question: "Stock available for ref. A-212?",
+    aiLabel: "AI",
+    answer: " 142 units in stock. Quotation SO-0142 ready, delivery Thursday.",
+    send: "Send",
+    edit: "Edit",
+  },
+} satisfies Record<
+  Locale,
+  {
+    kicker: string;
+    exclamation: string;
+    points: string[];
+    executed: string;
+    workflowTitle: string;
+    workflowNodes: string[];
+    nightNote: string;
+    agentSticker: string;
+    assistantTitle: string;
+    question: string;
+    aiLabel: string;
+    answer: string;
+    send: string;
+    edit: string;
+  }
+>;
 
 const timeline = makeStagger(0.09, 0.15);
 
@@ -44,6 +94,9 @@ const pop: Variants = {
 };
 
 export function Hero({ hero }: { hero: LandingContent["hero"] }) {
+  const locale = useLocale();
+  const t = COPY[locale];
+  const workflowNodes = t.workflowNodes.map((label, index) => ({ label, tone: workflowTones[index] }));
   const sectionRef = useRef<HTMLElement>(null);
   const { scrollYProgress } = useScroll({ target: sectionRef, offset: ["start start", "end start"] });
   const leftY = useTransform(scrollYProgress, [0, 1], [0, -90]);
@@ -68,7 +121,7 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
             variants={item}
             className="mt-6 -rotate-2 font-[family-name:var(--font-hand)] text-2xl font-semibold text-amber-500 sm:text-3xl"
           >
-            Marre des ressaisies ?
+            {t.kicker}
           </motion.p>
           <motion.h1
             variants={title}
@@ -83,7 +136,8 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
           </motion.h1>
           <motion.p variants={item} className="mt-6 font-[family-name:var(--font-hand)] text-2xl text-[var(--color-text)] sm:text-3xl">
             {hero.subtitleBefore}
-            <span className="hand-underline">{hero.subtitleHighlight}</span> !
+            <span className="hand-underline">{hero.subtitleHighlight}</span>
+            {t.exclamation}
           </motion.p>
           <motion.p
             variants={item}
@@ -116,16 +170,14 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
             variants={item}
             className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-[var(--color-text-muted)]"
           >
-            {["Interlocuteur senior dédié", "Open source, zéro lock-in", "ROI chiffré avant de démarrer"].map(
-              (point) => (
-                <li key={point} className="inline-flex items-center gap-1.5">
-                  <svg viewBox="0 0 16 16" className="h-4 w-4 text-[var(--color-emerald)]" aria-hidden="true">
-                    <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                  </svg>
-                  {point}
-                </li>
-              ),
-            )}
+            {t.points.map((point) => (
+              <li key={point} className="inline-flex items-center gap-1.5">
+                <svg viewBox="0 0 16 16" className="h-4 w-4 text-[var(--color-emerald)]" aria-hidden="true">
+                  <path d="m3.5 8.5 3 3 6-7" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+                {point}
+              </li>
+            ))}
           </motion.ul>
           <motion.p variants={item} className="mt-6 inline-flex -rotate-2 items-center gap-2 text-[var(--color-odoo)]">
             <HandArrow variant="curve" className="h-7 w-10 -scale-x-100 rotate-12" />
@@ -145,10 +197,10 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
           <motion.div variants={sideWindow(-60, 0.55)} initial="hidden" animate="show" className="relative -rotate-3">
             <motion.span variants={pop} className="absolute -right-3 -top-3 z-10 inline-flex">
               <Sticker tone="emerald" rotate="rotate-3">
-                Exécuté en 1,8 s
+                {t.executed}
               </Sticker>
             </motion.span>
-            <EditorWindow title="n8n · commande_whatsapp">
+            <EditorWindow title={t.workflowTitle}>
               <motion.ol className="space-y-2" variants={nodeList}>
                 {workflowNodes.map((node, index) => (
                   <motion.li
@@ -165,7 +217,7 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
                 ))}
               </motion.ol>
             </EditorWindow>
-            <HandNote className="mt-3 block text-center text-lg text-[var(--color-text-muted)]">tourne même la nuit</HandNote>
+            <HandNote className="mt-3 block text-center text-lg text-[var(--color-text-muted)]">{t.nightNote}</HandNote>
           </motion.div>
         </motion.div>
 
@@ -178,21 +230,21 @@ export function Hero({ hero }: { hero: LandingContent["hero"] }) {
             <HandArrow variant="curve" className="absolute -bottom-14 left-4 h-12 w-16 rotate-180 text-[var(--color-odoo)]" />
             <motion.span variants={pop} className="absolute -left-3 -top-3 z-10 inline-flex">
               <Sticker tone="violet" rotate="-rotate-6">
-                Agent IA
+                {t.agentSticker}
               </Sticker>
             </motion.span>
-            <EditorWindow title="Odoo · Assistant commercial">
+            <EditorWindow title={t.assistantTitle}>
               <motion.div className="space-y-2 text-[11px] leading-4" variants={nodeList}>
                 <motion.p variants={nodeItem} className="ml-auto w-fit rounded-lg bg-emerald-50 px-2 py-1 text-emerald-900">
-                  Stock dispo pour la réf. A-212 ?
+                  {t.question}
                 </motion.p>
                 <motion.div variants={nodeItem} className="rounded-lg bg-slate-50 px-2 py-1.5 text-slate-700">
-                  <span className="font-semibold text-[var(--color-odoo)]">IA</span> 142 unités en stock. Devis
-                  SO-0142 prêt, livraison jeudi.
+                  <span className="font-semibold text-[var(--color-odoo)]">{t.aiLabel}</span>
+                  {t.answer}
                 </motion.div>
                 <motion.div variants={nodeItem} className="flex gap-1.5">
-                  <span className="rounded-md bg-[var(--color-odoo)] px-2 py-1 font-semibold text-white">Envoyer</span>
-                  <span className="rounded-md border border-[var(--color-border)] px-2 py-1">Modifier</span>
+                  <span className="rounded-md bg-[var(--color-odoo)] px-2 py-1 font-semibold text-white">{t.send}</span>
+                  <span className="rounded-md border border-[var(--color-border)] px-2 py-1">{t.edit}</span>
                 </motion.div>
               </motion.div>
             </EditorWindow>

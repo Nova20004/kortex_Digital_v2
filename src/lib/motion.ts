@@ -105,8 +105,13 @@ export function withDelay(variants: Variants, delay: number): Variants {
 }
 
 export function formatFr(value: number, decimals = 0) {
+  return formatNumber(value, decimals, "fr");
+}
+
+/** Format déterministe (identique serveur / client) : `1 234,5` en français, `1,234.5` en anglais. */
+export function formatNumber(value: number, decimals = 0, locale: "fr" | "en" = "fr") {
   const [integer, fraction] = Math.abs(value).toFixed(decimals).split(".");
-  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
+  const grouped = integer.replace(/\B(?=(\d{3})+(?!\d))/g, locale === "en" ? "," : "\u202f");
   const sign = value < 0 && Number(Math.abs(value).toFixed(decimals)) !== 0 ? "-" : "";
-  return `${sign}${grouped}${fraction ? `,${fraction}` : ""}`;
+  return `${sign}${grouped}${fraction ? `${locale === "en" ? "." : ","}${fraction}` : ""}`;
 }

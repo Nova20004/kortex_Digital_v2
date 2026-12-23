@@ -18,12 +18,13 @@ import {
   SPRING_CARD,
   SPRING_POP,
   VIEWPORT,
-  formatFr,
+  formatNumber,
   makeStagger,
   revealVariants,
   withDelay,
   type RevealVariant,
 } from "@/lib/motion";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { cn } from "@/lib/utils";
 
 const tags = {
@@ -35,6 +36,7 @@ const tags = {
   article: motion.article,
   ul: motion.ul,
   ol: motion.ol,
+  dl: motion.dl,
 } as const;
 
 type RevealTag = keyof typeof tags;
@@ -174,7 +176,8 @@ export function AnimatedCounter({
   const reduce = useReducedMotion();
   const current = useMotionValue(value);
   const started = useRef(false);
-  const format = (n: number) => `${prefix}${formatFr(n, decimals)}${suffix}`;
+  const locale = useLocale();
+  const format = (n: number) => `${prefix}${formatNumber(n, decimals, locale)}${suffix}`;
 
   useMotionValueEvent(current, "change", (latest) => {
     if (ref.current) ref.current.textContent = format(latest);

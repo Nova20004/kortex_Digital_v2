@@ -2,7 +2,14 @@
 
 import { motion, type Variants } from "framer-motion";
 import { useId } from "react";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { AE_EASE, AE_SNAP, SPRING_POP, VIEWPORT } from "@/lib/motion";
+
+const COPY = {
+  fr: { label: "ce que ça change" },
+  en: { label: "what changes" },
+} satisfies Record<Locale, { label: string }>;
 
 const CURVE = "M36 10 C 26 68, 86 72, 108 106";
 
@@ -27,12 +34,14 @@ const marker: Variants = {
 };
 
 export function BeforeAfterArrow({
-  label = "ce que ça change",
+  label,
   className = "",
 }: {
   label?: string;
   className?: string;
 }) {
+  const locale = useLocale();
+  const t = COPY[locale];
   const maskId = `arrow-${useId().replace(/[^a-zA-Z0-9-]/g, "")}`;
 
   return (
@@ -77,7 +86,7 @@ export function BeforeAfterArrow({
               variants={marker}
               className="absolute inset-x-0 bottom-0.5 -z-10 h-3.5 origin-left -rotate-1 rounded-sm bg-[#FDE68A]"
             />
-            {label}
+            {label ?? t.label}
           </span>
         </motion.span>
       </div>

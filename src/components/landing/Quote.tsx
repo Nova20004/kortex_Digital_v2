@@ -1,11 +1,42 @@
 import { HandArrow, HandNote, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
 import type { LandingContent, LandingProject } from "@/lib/content";
 
-const sectors = ["Négoce B2B", "Industrie", "Distribution", "Services aux entreprises"];
+const COPY = {
+  fr: {
+    title: "Ils ont arrêté de ressaisir",
+    highlight: "arrêté de ressaisir",
+    sticker: "Retour client",
+    resultsNote: "résultats mesurés",
+    sectorsLabel: "Secteurs accompagnés",
+    sectors: ["Négoce B2B", "Industrie", "Distribution", "Services aux entreprises"],
+  },
+  en: {
+    title: "They stopped re-keying data",
+    highlight: "stopped re-keying",
+    sticker: "Client feedback",
+    resultsNote: "measured results",
+    sectorsLabel: "Sectors we support",
+    sectors: ["B2B wholesale", "Manufacturing", "Distribution", "Business services"],
+  },
+} satisfies Record<
+  Locale,
+  { title: string; highlight: string; sticker: string; resultsNote: string; sectorsLabel: string; sectors: string[] }
+>;
 
-export function Quote({ data, projects }: { data: LandingContent["quote"]; projects: LandingProject[] }) {
+export function Quote({
+  data,
+  projects,
+  locale,
+}: {
+  data: LandingContent["quote"];
+  projects: LandingProject[];
+  locale: Locale;
+}) {
+  const t = COPY[locale];
+  const sectors = t.sectors;
   const highlights = projects
     .filter((project) => project.metrics.length > 0)
     .slice(0, 3)
@@ -14,7 +45,7 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
   return (
     <section id="preuves" className="px-4 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl">
-        <SectionHeading title="Ils ont arrêté de ressaisir" highlight="arrêté de ressaisir" tone="yellow" />
+        <SectionHeading title={t.title} highlight={t.highlight} tone="yellow" />
         <div className="mt-14 grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
           <MotionReveal variant="tilt">
           <figure className="relative rounded-[32px] border border-[var(--color-border)] bg-white px-6 pb-8 pt-12 text-center shadow-[0_24px_60px_rgba(15,23,42,0.08)] sm:px-10">
@@ -29,7 +60,7 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
               />
             </svg>
             <Sticker tone="yellow" rotate="rotate-6" className="absolute -right-3 -top-3">
-              Retour client
+              {t.sticker}
             </Sticker>
             <blockquote className="text-balance font-[family-name:var(--font-hand)] text-3xl font-semibold leading-snug text-[var(--color-text)] sm:text-4xl">
               {data.text}
@@ -48,7 +79,7 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
 
           <div className="relative">
             <div className="pointer-events-none absolute -top-12 right-2 hidden items-end gap-1 text-[var(--color-odoo)] lg:flex" aria-hidden="true">
-              <HandNote className="text-lg">résultats mesurés</HandNote>
+              <HandNote className="text-lg">{t.resultsNote}</HandNote>
               <HandArrow variant="down" className="h-10 w-6" />
             </div>
             <MotionReveal as="ul" stagger={0.12} delay={250} className="grid gap-4">
@@ -76,7 +107,7 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
             </MotionReveal>
           </div>
         </div>
-        <MotionReveal as="ul" stagger={0.08} ariaLabel="Secteurs accompagnés" className="mt-12 flex flex-wrap items-center justify-center gap-3">
+        <MotionReveal as="ul" stagger={0.08} ariaLabel={t.sectorsLabel} className="mt-12 flex flex-wrap items-center justify-center gap-3">
           {sectors.map((sector, index) => (
             <MotionItem as="li" variant="scale" key={sector}>
               <Sticker tone="white" rotate={index % 2 === 0 ? "-rotate-2" : "rotate-2"} plain>

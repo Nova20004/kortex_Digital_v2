@@ -3,6 +3,7 @@
 import { access } from "node:fs/promises";
 import path from "node:path";
 import { redirect } from "next/navigation";
+import { Prisma } from "@/generated/prisma/client";
 import { isAllowedRemoteImage } from "@/lib/remote-images";
 import {
   type ActionState,
@@ -19,11 +20,11 @@ import { projectUpsertSchema, recordIdSchema } from "@/server/schemas";
 
 const MAX_METRICS = 4;
 
-function readMetrics(formData: FormData) {
+function readMetrics(formData: FormData, prefix = "metrics") {
   const metrics: { label: string; value: string }[] = [];
   for (let index = 0; index < MAX_METRICS; index += 1) {
-    const label = String(formData.get(`metrics.${index}.label`) ?? "").trim();
-    const value = String(formData.get(`metrics.${index}.value`) ?? "").trim();
+    const label = String(formData.get(`${prefix}.${index}.label`) ?? "").trim();
+    const value = String(formData.get(`${prefix}.${index}.value`) ?? "").trim();
     if (label || value) metrics.push({ label, value });
   }
   return metrics;
@@ -72,6 +73,13 @@ export async function saveProjectAction(_previous: ActionState, formData: FormDa
     sortOrder: formData.get("sortOrder") ?? "",
     coverImage: formData.get("coverImage") ?? "",
     metrics: readMetrics(formData),
+    translations: {
+      en: {
+        title: String(formData.get("en.title") ?? ""),
+        excerpt: String(formData.get("en.excerpt") ?? ""),
+        metrics: readMetrics(formData, "en.metrics"),
+      },
+    },
   });
   if (!parsed.success) {
     return { status: "error", message: "Certains champs sont à corriger.", fields: zodFieldErrors(parsed.error) };
@@ -82,7 +90,15 @@ export async function saveProjectAction(_previous: ActionState, formData: FormDa
     return { status: "error", message: "Certains champs sont à corriger.", fields: { coverImage: imageError } };
   }
 
-  const { coverImage, ...data } = parsed.data;
+  const { coverImage, translations: rawTranslations, ...fields } = parsed.data;
+  const en = rawTranslations?.en;
+  const hasEnglish = Boolean(en && (en.title || en.excerpt || (en.metrics && en.metrics.length > 0)));
+  const data = {
+    ...fields,
+    translations: hasEnglish
+      ? ({ en: { title: en?.title, excerpt: en?.excerpt, metrics: en?.metrics?.length ? en.metrics : undefined } } as Prisma.InputJsonValue)
+      : Prisma.DbNull,
+  };
   const prisma = getPrisma();
   let projectId: string;
   try {

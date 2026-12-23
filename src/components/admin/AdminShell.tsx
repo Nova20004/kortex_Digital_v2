@@ -5,8 +5,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { AdminIcon, type AdminIconName } from "@/components/admin/AdminIcons";
+import { AdminLocaleSwitch } from "@/components/admin/AdminLocaleSwitch";
 import { roleLabels } from "@/components/admin/labels";
 import { Logo } from "@/components/ui/Logo";
+import { localePath, type Locale } from "@/i18n/config";
 import { AE_EASE, SPRING_CARD } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 import { logoutAction } from "@/server/actions/auth";
@@ -100,7 +102,15 @@ function UserCard({ user }: { user: ShellUser }) {
   );
 }
 
-export function AdminShell({ user, children }: { user: ShellUser; children: ReactNode }) {
+export function AdminShell({
+  user,
+  contentLocale,
+  children,
+}: {
+  user: ShellUser;
+  contentLocale: Locale;
+  children: ReactNode;
+}) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
@@ -129,11 +139,12 @@ export function AdminShell({ user, children }: { user: ShellUser; children: Reac
         <p className="mt-1 -rotate-2 self-start font-[family-name:var(--font-hand)] text-xl font-semibold text-[var(--color-blue)]">
           espace de pilotage
         </p>
-        <nav aria-label="Navigation admin" className="mt-8 flex-1">
+        <AdminLocaleSwitch locale={contentLocale} className="mt-6" />
+        <nav aria-label="Navigation admin" className="mt-6 flex-1">
           <NavLinks pathname={pathname} />
         </nav>
         <Link
-          href="/"
+          href={localePath(contentLocale, "/")}
           target="_blank"
           rel="noopener"
           className="mb-3 inline-flex items-center gap-2 px-3 text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-odoo)]"
@@ -173,6 +184,7 @@ export function AdminShell({ user, children }: { user: ShellUser; children: Reac
               className="overflow-hidden border-t border-[var(--color-border)] px-4"
             >
               <div className="space-y-4 py-4">
+                <AdminLocaleSwitch locale={contentLocale} />
                 <NavLinks pathname={pathname} onNavigate={() => setMobileOpen(false)} />
                 <UserCard user={user} />
               </div>

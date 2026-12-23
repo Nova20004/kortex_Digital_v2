@@ -5,10 +5,34 @@ import { useId, useState } from "react";
 import { SectionHeading } from "@/components/landing/SectionHeading";
 import { useLeadModal } from "@/components/landing/LeadModalProvider";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
-import { faqItems } from "@/lib/faq";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
+import { faqByLocale } from "@/lib/faq";
 import { AE_EASE, AE_SNAP, SPRING_POP } from "@/lib/motion";
 
+const COPY = {
+  fr: {
+    kicker: "Encore un doute avant de démarrer ?",
+    title: "Questions fréquentes",
+    highlight: "fréquentes",
+    badge: "Réponse en 24 h",
+    special: "Un cas particulier ?",
+    cta: "Poser la question en diagnostic",
+  },
+  en: {
+    kicker: "Still unsure before getting started?",
+    title: "Frequently asked questions",
+    highlight: "asked questions",
+    badge: "Reply within 24 h",
+    special: "A specific case?",
+    cta: "Ask it during the diagnostic",
+  },
+} satisfies Record<Locale, { kicker: string; title: string; highlight: string; badge: string; special: string; cta: string }>;
+
 export function Faq() {
+  const locale = useLocale();
+  const t = COPY[locale];
+  const faqItems = faqByLocale[locale];
   const { openModal } = useLeadModal();
   const [openIndex, setOpenIndex] = useState<number | null>(0);
   const baseId = useId();
@@ -17,10 +41,10 @@ export function Faq() {
     <section id="faq" className="px-4 py-20 sm:py-24">
       <div className="relative mx-auto max-w-3xl">
         <p className="mb-2 text-center font-[family-name:var(--font-hand)] text-xl text-[var(--color-text-muted)]">
-          Encore un doute avant de démarrer ?
+          {t.kicker}
         </p>
 
-        <SectionHeading title="Questions fréquentes" highlight="fréquentes" tone="blue" />
+        <SectionHeading title={t.title} highlight={t.highlight} tone="blue" />
 
         {/* Badge flottant discret */}
         <motion.div
@@ -31,7 +55,7 @@ export function Faq() {
         >
           <span className="h-2 w-2 rounded-full bg-[var(--color-odoo)]" />
           <span className="font-[family-name:var(--font-hand)] text-base font-semibold text-[var(--color-odoo)]">
-            Réponse en 24 h
+            {t.badge}
           </span>
         </motion.div>
 
@@ -100,14 +124,14 @@ export function Faq() {
 
         <div className="mt-6 flex flex-wrap items-center justify-center gap-3 text-sm text-[var(--color-text-muted)]">
           <span className="font-[family-name:var(--font-hand)] text-xl text-[var(--color-text)]">
-            Un cas particulier ?
+            {t.special}
           </span>
           <button
             type="button"
             onClick={() => openModal("DIAGNOSTIC")}
             className="rounded-full border border-[var(--color-border)] bg-white px-4 py-1.5 text-xs font-semibold text-[var(--color-odoo)] shadow-xs transition hover:border-[var(--color-odoo)]/40 hover:bg-slate-50"
           >
-            Poser la question en diagnostic
+            {t.cta}
           </button>
         </div>
       </div>

@@ -1,6 +1,6 @@
 import type { Prisma } from "@/generated/prisma/client";
-import { defaultContent, defaultRoi, parseMetrics, type LandingContent, type RoiSettings } from "@/lib/content";
-import { siteLocale } from "@/lib/site";
+import { localeMeta, parsePublicPath, publicPages, type Locale, type PublicPage } from "@/i18n/config";
+import { defaultRoi, getDefaultContent, parseMetrics, type LandingContent, type RoiSettings } from "@/lib/content";
 import { redact } from "@/server/audit";
 import { getPrisma } from "@/server/db";
 import { type LeadFilterInput, type SiteContentKey, siteContentKeys } from "@/server/schemas";
@@ -12,7 +12,14 @@ export type DashboardStats = {
   leads: { total: number; diagnostic: number; audit: number; qualified: number; conversionRate: number };
   pipeline: Record<"NEW" | "CONTACTED" | "QUALIFIED" | "ARCHIVED", number>;
   projects: { published: number; draft: number };
-  analytics: { pageViews: number; simulator: number };
+  analytics: {
+    pageViews: number;
+    simulator: number;
+    projectViews: number;
+    /** Vues par page publique et par langue (une vue par session et par URL). */
+    byPage: { page: PublicPage; fr: number; en: number }[];
+    topProjects: { id: string; title: string; views: number }[];
+  };
   recentLeads: { id: string; name: string; company: string; type: "DIAGNOSTIC" | "AUDIT"; status: string; createdAt: Date }[];
   activity: { id: string; action: string; entityType: string; actor: string | null; createdAt: Date }[];
 };
@@ -22,7 +29,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
   const since = new Date(Date.now() - KPI_PERIOD_DAYS * 24 * 60 * 60 * 1000);
   const inPeriod = { createdAt: { gte: since } };
 
-  const [byType, qualified, byStatus, published, draft, pageViews, simulator, recentLeads, activity] =
+  const [byType, qualified, byStatus, published, draft, pageViews, simulator, recentLeads, activity, byPath, byProject, projectViews] =
     await Promise.all([
       prisma.lead.groupBy({ by: ["type"], where: inPeriod, _count: { _all: true } }),
       prisma.lead.count({ where: { ...inPeriod, status: "QUALIFIED" } }),
@@ -41,7 +48,31 @@ export async function getDashboardStats(): Promise<DashboardStats> {
         take: 8,
         select: { id: true, action: true, entityType: true, createdAt: true, actor: { select: { name: true } } },
       }),
+      prisma.analyticsEvent.groupBy({ by: ["path"], where: { ...inPeriod, type: "PAGE_VIEW" }, _count: { _all: true } }),
+      prisma.analyticsEvent.groupBy({
+        by: ["entityId"],
+        where: { ...inPeriod, type: "PROJECT_VIEW", entityId: { not: null } },
+        _count: { _all: true },
+        orderBy: { _count: { entityId: "desc" } },
+        take: 5,
+      }),
+      prisma.analyticsEvent.count({ where: { ...inPeriod, type: "PROJECT_VIEW" } }),
     ]);
+
+  const byPage = publicPages.map((page) => ({ page, fr: 0, en: 0 }));
+  for (const row of byPath) {
+    const { locale, internal } = parsePublicPath(row.path);
+    const entry = byPage.find((item) => item.page === internal);
+    if (entry) entry[locale] += row._count._all;
+  }
+  const projectIds = byProject.map((row) => row.entityId).filter((id): id is string => Boolean(id));
+  const projectTitles = projectIds.length
+    ? await prisma.project.findMany({ where: { id: { in: projectIds } }, select: { id: true, title: true } })
+    : [];
+  const topProjects = byProject.flatMap((row) => {
+    const project = projectTitles.find((item) => item.id === row.entityId);
+    return project ? [{ id: project.id, title: project.title, views: row._count._all }] : [];
+  });
 
   const diagnostic = byType.find((row) => row.type === "DIAGNOSTIC")?._count._all ?? 0;
   const audit = byType.find((row) => row.type === "AUDIT")?._count._all ?? 0;
@@ -54,7 +85,7 @@ export async function getDashboardStats(): Promise<DashboardStats> {
     leads: { total, diagnostic, audit, qualified, conversionRate: total === 0 ? 0 : qualified / total },
     pipeline,
     projects: { published, draft },
-    analytics: { pageViews, simulator },
+    analytics: { pageViews, simulator, projectViews, byPage, topProjects },
     recentLeads,
     activity: activity.map((entry) => ({
       id: entry.id,
@@ -134,7 +165,21 @@ export type ProjectFormValues = {
   sortOrder: number;
   coverImage: string;
   metrics: { label: string; value: string }[];
+  /** Version anglaise optionnelle : champs vides = repli sur le français. */
+  en?: { title: string; excerpt: string; metrics: { label: string; value: string }[] };
 };
+
+function readEnglish(translations: unknown): ProjectFormValues["en"] {
+  if (!translations || typeof translations !== "object" || Array.isArray(translations)) return undefined;
+  const en = (translations as Record<string, unknown>).en;
+  if (!en || typeof en !== "object" || Array.isArray(en)) return undefined;
+  const record = en as Record<string, unknown>;
+  return {
+    title: typeof record.title === "string" ? record.title : "",
+    excerpt: typeof record.excerpt === "string" ? record.excerpt : "",
+    metrics: parseMetrics(record.metrics),
+  };
+}
 
 export async function getProjectForm(id: string): Promise<ProjectFormValues | null> {
   const project = await getPrisma().project.findUnique({ where: { id } });
@@ -150,6 +195,7 @@ export async function getProjectForm(id: string): Promise<ProjectFormValues | nu
     sortOrder: project.sortOrder,
     coverImage: project.coverImage ?? "",
     metrics: parseMetrics(project.metrics),
+    en: readEnglish(project.translations),
   };
 }
 
@@ -165,8 +211,8 @@ export async function nextProjectSortOrder(): Promise<number> {
 export type ContentSection = { key: SiteContentKey; value: unknown; updatedAt: Date | null };
 
 /** Valeur en base fusionnée sur la valeur par défaut, pour que le formulaire expose tous les champs. */
-function withDefaults(key: SiteContentKey, stored: unknown): unknown {
-  const fallback = defaultContent[key as keyof LandingContent];
+function withDefaults(key: SiteContentKey, stored: unknown, locale: Locale): unknown {
+  const fallback = getDefaultContent(locale)[key as keyof LandingContent];
   if (Array.isArray(fallback)) {
     return Array.isArray(stored) && stored.length === fallback.length ? stored : fallback;
   }
@@ -180,12 +226,12 @@ function withDefaults(key: SiteContentKey, stored: unknown): unknown {
   return base;
 }
 
-export async function getContentSections(): Promise<ContentSection[]> {
-  const rows = await getPrisma().siteContent.findMany({ where: { locale: siteLocale } });
+export async function getContentSections(locale: Locale): Promise<ContentSection[]> {
+  const rows = await getPrisma().siteContent.findMany({ where: { locale: localeMeta[locale].contentLocale } });
   const byKey = new Map(rows.map((row) => [row.key, row]));
   return siteContentKeys.map((key) => {
     const row = byKey.get(key);
-    return { key, value: withDefaults(key, row?.value), updatedAt: row?.updatedAt ?? null };
+    return { key, value: withDefaults(key, row?.value, locale), updatedAt: row?.updatedAt ?? null };
   });
 }
 

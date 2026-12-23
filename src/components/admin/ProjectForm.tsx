@@ -110,7 +110,64 @@ export function ProjectForm({ initial, readOnly = false }: { initial: ProjectFor
             </fieldset>
           </Card>
 
-          <div className="grid content-start gap-6">
+          <Card as="div" className="p-6 lg:col-span-2">
+            <details open={Boolean(initial.en?.title || initial.en?.excerpt || initial.en?.metrics.length)}>
+              <summary className="cursor-pointer font-[family-name:var(--font-display)] text-sm font-bold text-[var(--color-text)]">
+                Version anglaise (EN)
+                <span className="ml-2 text-xs font-normal text-[var(--color-text-muted)]">
+                  Facultatif : un champ vide reprend le texte français sur /en.
+                </span>
+              </summary>
+              <div className="mt-4 grid gap-4">
+                <TextField
+                  id="en-title"
+                  name="en.title"
+                  label="Titre (EN)"
+                  maxLength={160}
+                  defaultValue={initial.en?.title ?? ""}
+                  error={fields["translations.en.title"]}
+                />
+                <TextAreaField
+                  id="en-excerpt"
+                  name="en.excerpt"
+                  label="Résumé affiché sur la carte (EN)"
+                  rows={3}
+                  maxLength={400}
+                  defaultValue={initial.en?.excerpt ?? ""}
+                  error={fields["translations.en.excerpt"]}
+                />
+                <fieldset className="rounded-2xl border border-[var(--color-border)] p-4">
+                  <legend className="px-1 text-sm font-semibold">Métriques clés (EN)</legend>
+                  <div className="grid gap-3">
+                    {Array.from({ length: METRIC_SLOTS }, (_, index) => (
+                      <div key={index} className="grid gap-3 sm:grid-cols-2">
+                        <TextField
+                          id={`en-metric-label-${index}`}
+                          name={`en.metrics.${index}.label`}
+                          label={`Libellé ${index + 1} (EN)`}
+                          maxLength={60}
+                          placeholder="Data entry time"
+                          defaultValue={initial.en?.metrics[index]?.label ?? ""}
+                          error={fields[`translations.en.metrics.${index}.label`]}
+                        />
+                        <TextField
+                          id={`en-metric-value-${index}`}
+                          name={`en.metrics.${index}.value`}
+                          label={`Valeur ${index + 1} (EN)`}
+                          maxLength={40}
+                          placeholder="-9 h / week"
+                          defaultValue={initial.en?.metrics[index]?.value ?? ""}
+                          error={fields[`translations.en.metrics.${index}.value`]}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                </fieldset>
+              </div>
+            </details>
+          </Card>
+
+          <div className="grid content-start gap-6 lg:col-start-3 lg:row-span-2 lg:row-start-1">
             <Card as="div" className="grid gap-4 p-6">
               <SelectField
                 id="status"

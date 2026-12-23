@@ -1,4 +1,5 @@
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
+import type { Locale } from "@/i18n/config";
 import type { LandingProject } from "@/lib/content";
 
 type KanbanCard = { title: string; client: string; time: string; tags?: string[]; late?: string; status: "ok" | "warn" | "idle" };
@@ -12,7 +13,28 @@ type Preview =
   | { kind: "table"; title: string; rows: TableRow[]; notes: [string, string] }
   | { kind: "flow"; title: string; nodes: FlowNode[]; feed: FeedItem[]; notes: [string, string] };
 
-const previews: Record<string, Preview> = {
+type PreviewCopy = {
+  previews: Record<string, Preview>;
+  fallback: {
+    kanbanTitle: string;
+    kanbanNotes: [string, string];
+    inProgress: string;
+    done: string;
+    client: string;
+    goLive: string;
+    flowTitle: string;
+    flowNotes: [string, string];
+    trigger: string;
+    aiAgent: string;
+    triggered: string;
+    recordCreated: string;
+  };
+  table: { ref: string; product: string; qty: string; date: string; state: string };
+  nodeTrigger: string;
+  nodeDone: string;
+};
+
+const frPreviews: Record<string, Preview> = {
   "negoce-b2b-odoo": {
     kind: "kanban",
     title: "Ventes · Commandes",
@@ -81,30 +103,142 @@ const previews: Record<string, Preview> = {
   },
 };
 
-function fallbackPreview(project: LandingProject): Preview {
+const enPreviews: Record<string, Preview> = {
+  "negoce-b2b-odoo": {
+    kind: "kanban",
+    title: "Sales · Orders",
+    notes: ["status synced", "stock checked"],
+    columns: [
+      {
+        name: "To prepare",
+        count: 3,
+        progress: [45, 30],
+        cards: [
+          { title: "SO-0142 · 40 boxes", client: "Négoce Duval", time: "16:00", tags: ["Express"], late: "Delivery Thursday", status: "warn" },
+          { title: "SO-0139 · Mixed pallet", client: "Bati Pro", time: "08:00", status: "idle" },
+        ],
+      },
+      {
+        name: "Delivered & invoiced",
+        count: 2,
+        progress: [70, 30],
+        cards: [
+          { title: "SO-0131 · 12 rolls", client: "Atelier Morel", time: "02:00", tags: ["Invoiced", "Paid"], status: "ok" },
+          { title: "SO-0128 · Restock", client: "Négoce Duval", time: "01:00", status: "ok" },
+        ],
+      },
+    ],
+  },
+  "atelier-production-odoo": {
+    kind: "table",
+    title: "Manufacturing · Manufacturing orders",
+    notes: ["delay detected", "linked to the sale"],
+    rows: [
+      { ref: "MO/0418", product: "T-200 frame", qty: "24", date: "12/23", state: "In progress", tone: "bg-amber-100 text-amber-800" },
+      { ref: "MO/0417", product: "Steel panel", qty: "60", date: "12/22", state: "Done", tone: "bg-emerald-100 text-emerald-800" },
+      { ref: "MO/0416", product: "Wall bracket", qty: "120", date: "12/21", state: "Late", tone: "bg-rose-100 text-rose-700" },
+      { ref: "MO/0415", product: "T-100 frame", qty: "18", date: "12/20", state: "Done", tone: "bg-emerald-100 text-emerald-800" },
+    ],
+  },
+  "whatsapp-n8n-commandes": {
+    kind: "flow",
+    title: "n8n · whatsapp_to_quote",
+    notes: ["0 copy-paste", "quote in 40 s"],
+    nodes: [
+      { label: "WhatsApp", icon: "whatsapp", tone: "text-emerald-600" },
+      { label: "AI agent", icon: "agent", tone: "text-indigo-600" },
+      { label: "Odoo Sales", icon: "sales", tone: "text-[var(--color-odoo)]" },
+    ],
+    feed: [
+      { author: "Customer", initials: "CU", time: "09:12", text: "40 boxes of A-212 for Thursday?", tone: "bg-emerald-50" },
+      { author: "AI agent", initials: "AI", time: "09:12", text: "Ref. and quantity extracted, stock OK.", tone: "bg-blue-50" },
+      { author: "Odoo", initials: "OD", time: "09:13", text: "Quote SO-0142 created and sent.", tone: "bg-[#f6eef4]" },
+    ],
+  },
+  "agent-ia-support-odoo": {
+    kind: "flow",
+    title: "n8n · support_level_1",
+    notes: ["reply in 1 min", "escalates if unsure"],
+    nodes: [
+      { label: "Ticket", icon: "mail", tone: "text-sky-600" },
+      { label: "AI agent", icon: "agent", tone: "text-indigo-600" },
+      { label: "Odoo Helpdesk", icon: "helpdesk", tone: "text-[var(--color-odoo)]" },
+    ],
+    feed: [
+      { author: "Customer", initials: "CU", time: "14:02", text: "Where is my order SO-0131?", tone: "bg-emerald-50" },
+      { author: "AI agent", initials: "AI", time: "14:03", text: "Shipped yesterday, tracking sent by email.", tone: "bg-blue-50" },
+      { author: "Odoo", initials: "OD", time: "14:03", text: "Ticket #812 resolved automatically.", tone: "bg-[#f6eef4]" },
+    ],
+  },
+};
+
+const COPY = {
+  fr: {
+    previews: frPreviews,
+    fallback: {
+      kanbanTitle: "Odoo · Pipeline",
+      kanbanNotes: ["statut synchronisé", "étiquettes"],
+      inProgress: "En cours",
+      done: "Terminé",
+      client: "Client",
+      goLive: "Mise en production",
+      flowTitle: "n8n · scénario",
+      flowNotes: ["automatique", "tracé"],
+      trigger: "Déclencheur",
+      aiAgent: "Agent IA",
+      triggered: "Scénario déclenché.",
+      recordCreated: "Enregistrement créé.",
+    },
+    table: { ref: "Réf.", product: "Produit", qty: "Qté", date: "Date", state: "État" },
+    nodeTrigger: "déclencheur",
+    nodeDone: "exécuté",
+  },
+  en: {
+    previews: enPreviews,
+    fallback: {
+      kanbanTitle: "Odoo · Pipeline",
+      kanbanNotes: ["status synced", "tags"],
+      inProgress: "In progress",
+      done: "Done",
+      client: "Customer",
+      goLive: "Go-live",
+      flowTitle: "n8n · workflow",
+      flowNotes: ["automatic", "traced"],
+      trigger: "Trigger",
+      aiAgent: "AI agent",
+      triggered: "Workflow triggered.",
+      recordCreated: "Record created.",
+    },
+    table: { ref: "Ref.", product: "Product", qty: "Qty", date: "Date", state: "Status" },
+    nodeTrigger: "trigger",
+    nodeDone: "executed",
+  },
+} satisfies Record<Locale, PreviewCopy>;
+
+function fallbackPreview(project: LandingProject, f: PreviewCopy["fallback"]): Preview {
   if (project.category === "ODOO") {
     return {
       kind: "kanban",
-      title: "Odoo · Pipeline",
-      notes: ["statut synchronisé", "étiquettes"],
+      title: f.kanbanTitle,
+      notes: f.kanbanNotes,
       columns: [
-        { name: "En cours", count: 2, progress: [40, 35], cards: [{ title: project.title, client: "Client", time: "08:00", status: "warn" }] },
-        { name: "Terminé", count: 1, progress: [75, 25], cards: [{ title: "Mise en production", client: "Client", time: "02:00", status: "ok" }] },
+        { name: f.inProgress, count: 2, progress: [40, 35], cards: [{ title: project.title, client: f.client, time: "08:00", status: "warn" }] },
+        { name: f.done, count: 1, progress: [75, 25], cards: [{ title: f.goLive, client: f.client, time: "02:00", status: "ok" }] },
       ],
     };
   }
   return {
     kind: "flow",
-    title: "n8n · scénario",
-    notes: ["automatique", "tracé"],
+    title: f.flowTitle,
+    notes: f.flowNotes,
     nodes: [
-      { label: "Déclencheur", icon: "website", tone: "text-sky-600" },
-      { label: "Agent IA", icon: "agent", tone: "text-indigo-600" },
+      { label: f.trigger, icon: "website", tone: "text-sky-600" },
+      { label: f.aiAgent, icon: "agent", tone: "text-indigo-600" },
       { label: "Odoo", icon: "sales", tone: "text-[var(--color-odoo)]" },
     ],
     feed: [
-      { author: "n8n", initials: "N8", time: "09:00", text: "Scénario déclenché.", tone: "bg-blue-50" },
-      { author: "Odoo", initials: "OD", time: "09:01", text: "Enregistrement créé.", tone: "bg-[#f6eef4]" },
+      { author: "n8n", initials: "N8", time: "09:00", text: f.triggered, tone: "bg-blue-50" },
+      { author: "Odoo", initials: "OD", time: "09:01", text: f.recordCreated, tone: "bg-[#f6eef4]" },
     ],
   };
 }
@@ -163,16 +297,16 @@ function Kanban({ columns }: { columns: KanbanColumn[] }) {
   );
 }
 
-function Table({ rows }: { rows: TableRow[] }) {
+function Table({ rows, labels }: { rows: TableRow[]; labels: PreviewCopy["table"] }) {
   return (
     <table className="w-full table-fixed text-left text-[10px]">
       <thead className="border-b border-[var(--color-border)] text-[var(--color-text-muted)]">
         <tr>
-          <th className="w-[22%] px-2.5 py-1.5 font-semibold">Réf.</th>
-          <th className="px-1 py-1.5 font-semibold">Produit</th>
-          <th className="w-[12%] px-1 py-1.5 font-semibold">Qté</th>
-          <th className="w-[15%] px-1 py-1.5 font-semibold">Date</th>
-          <th className="w-[24%] px-2.5 py-1.5 font-semibold">État</th>
+          <th className="w-[22%] px-2.5 py-1.5 font-semibold">{labels.ref}</th>
+          <th className="px-1 py-1.5 font-semibold">{labels.product}</th>
+          <th className="w-[12%] px-1 py-1.5 font-semibold">{labels.qty}</th>
+          <th className="w-[15%] px-1 py-1.5 font-semibold">{labels.date}</th>
+          <th className="w-[24%] px-2.5 py-1.5 font-semibold">{labels.state}</th>
         </tr>
       </thead>
       <tbody>
@@ -192,7 +326,17 @@ function Table({ rows }: { rows: TableRow[] }) {
   );
 }
 
-function Flow({ nodes, feed }: { nodes: FlowNode[]; feed: FeedItem[] }) {
+function Flow({
+  nodes,
+  feed,
+  triggerLabel,
+  doneLabel,
+}: {
+  nodes: FlowNode[];
+  feed: FeedItem[];
+  triggerLabel: string;
+  doneLabel: string;
+}) {
   return (
     <div className="grid gap-2.5 p-2.5 sm:grid-cols-[1fr_1.1fr]">
       <div className="relative flex flex-col justify-between gap-3 rounded-lg bg-white/70 py-1">
@@ -204,7 +348,7 @@ function Flow({ nodes, feed }: { nodes: FlowNode[]; feed: FeedItem[] }) {
             </span>
             <span className="min-w-0">
               <span className="block truncate text-[11px] font-semibold text-[var(--color-text)]">{node.label}</span>
-              <span className="block text-[9px] text-[var(--color-emerald)]">{index === 0 ? "déclencheur" : "exécuté"}</span>
+              <span className="block text-[9px] text-[var(--color-emerald)]">{index === 0 ? triggerLabel : doneLabel}</span>
             </span>
           </div>
         ))}
@@ -228,8 +372,9 @@ function Flow({ nodes, feed }: { nodes: FlowNode[]; feed: FeedItem[] }) {
   );
 }
 
-export function ProjectPreview({ project }: { project: LandingProject }) {
-  const preview = previews[project.slug] ?? fallbackPreview(project);
+export function ProjectPreview({ project, locale }: { project: LandingProject; locale: Locale }) {
+  const t = COPY[locale];
+  const preview = t.previews[project.slug] ?? fallbackPreview(project, t.fallback);
 
   return (
     <div className="paper-grid relative h-60 overflow-hidden px-5 pb-0 pt-12 sm:px-8" aria-hidden="true">
@@ -242,8 +387,10 @@ export function ProjectPreview({ project }: { project: LandingProject }) {
       <div className="mx-auto h-full max-w-md overflow-hidden rounded-t-xl border border-b-0 border-[var(--color-border)] bg-white shadow-[0_16px_36px_rgba(15,23,42,0.12)] transition-transform duration-500 group-hover:-translate-y-1">
         <WindowBar title={preview.title} />
         {preview.kind === "kanban" ? <Kanban columns={preview.columns} /> : null}
-        {preview.kind === "table" ? <Table rows={preview.rows} /> : null}
-        {preview.kind === "flow" ? <Flow nodes={preview.nodes} feed={preview.feed} /> : null}
+        {preview.kind === "table" ? <Table rows={preview.rows} labels={t.table} /> : null}
+        {preview.kind === "flow" ? (
+          <Flow nodes={preview.nodes} feed={preview.feed} triggerLabel={t.nodeTrigger} doneLabel={t.nodeDone} />
+        ) : null}
       </div>
     </div>
   );

@@ -3,6 +3,8 @@
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
 import { type LeadIntent, useLeadModal } from "@/components/landing/LeadModalProvider";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, modalBackdrop, modalPanel } from "@/lib/motion";
 
 type Submission = { status: "idle" | "sent"; email: string };
@@ -16,17 +18,113 @@ type DeliveryResult = { ok: true } | { ok: false; errors: FormErrors };
 const idle: Submission = { status: "idle", email: "" };
 const noErrors: FormErrors = { fields: {} };
 
-const FIELD_MESSAGES: Record<FieldName, string> = {
-  name: "Indiquez votre nom (2 caractères minimum).",
-  email: "Indiquez une adresse email valide.",
-  phone: "Numéro de téléphone invalide.",
-  company: "Indiquez le nom de votre entreprise.",
-  message: "Message trop long (2000 caractères maximum).",
-  consent: "Votre accord est nécessaire pour traiter la demande.",
+type Headline = { before: string; highlight: string; after: string };
+
+type ModalCopy = {
+  fieldMessages: Record<FieldName, string>;
+  genericError: string;
+  rateLimitError: string;
+  fieldsToFix: string;
+  closeLabel: string;
+  auditHeadline: Headline;
+  diagnosticHeadline: Headline;
+  introStrong: string;
+  introText: string;
+  bullets: [string, string, string];
+  auditTitle: string;
+  diagnosticTitle: string;
+  sentTitle: string;
+  sentFollowUp: (email: string) => string;
+  syncing: string;
+  saved: string;
+  honeypotLabel: string;
+  nameLabel: string;
+  emailLabel: string;
+  phoneLabel: string;
+  companyLabel: string;
+  messageLabel: string;
+  consentText: string;
+  submit: string;
 };
 
-const GENERIC_ERROR = "Envoi impossible pour le moment. Réessayez dans un instant.";
-const RATE_LIMIT_ERROR = "Trop de demandes envoyées depuis votre connexion. Réessayez dans quelques minutes.";
+const COPY = {
+  fr: {
+    fieldMessages: {
+      name: "Indiquez votre nom (2 caractères minimum).",
+      email: "Indiquez une adresse email valide.",
+      phone: "Numéro de téléphone invalide.",
+      company: "Indiquez le nom de votre entreprise.",
+      message: "Message trop long (2000 caractères maximum).",
+      consent: "Votre accord est nécessaire pour traiter la demande.",
+    },
+    genericError: "Envoi impossible pour le moment. Réessayez dans un instant.",
+    rateLimitError: "Trop de demandes envoyées depuis votre connexion. Réessayez dans quelques minutes.",
+    fieldsToFix: "Certains champs sont à corriger.",
+    closeLabel: "Fermer la fenêtre",
+    auditHeadline: { before: "Cadrage ", highlight: "express", after: " en 20 min" },
+    diagnosticHeadline: { before: "Encouragez la ", highlight: "collaboration", after: " pour gagner en efficacité" },
+    introStrong: "Impliquez vos équipes.",
+    introText:
+      "Identifiez vos flux Odoo, vos automatisations n8n / Make et vos agents IA pour éliminer les doubles saisies à partir d'un plan clair.",
+    bullets: [
+      "Audit Odoo ERP, stocks, devis & facturation",
+      "Workflows n8n / Make & WhatsApp connectés",
+      "Réponse sous 24 h ouvrées, sans engagement",
+    ],
+    auditTitle: "Réserver un audit (20 min)",
+    diagnosticTitle: "Diagnostic gratuit",
+    sentTitle: "Merci, votre demande est envoyée.",
+    sentFollowUp: (email: string) => `Nous revenons vers vous${email ? ` à ${email}` : ""} sous 24 h ouvrées.`,
+    syncing: "Synchronisation en cours…",
+    saved: "Demande enregistrée.",
+    honeypotLabel: "Site web",
+    nameLabel: "Nom",
+    emailLabel: "Email",
+    phoneLabel: "Téléphone",
+    companyLabel: "Entreprise",
+    messageLabel: "Message",
+    consentText: "J'accepte que Kortex Digital traite ces informations pour répondre à ma demande.",
+    submit: "Envoyer la demande",
+  },
+  en: {
+    fieldMessages: {
+      name: "Please enter your name (at least 2 characters).",
+      email: "Please enter a valid email address.",
+      phone: "Invalid phone number.",
+      company: "Please enter your company name.",
+      message: "Message too long (2,000 characters maximum).",
+      consent: "Your consent is required to process your request.",
+    },
+    genericError: "Unable to send your request right now. Please try again in a moment.",
+    rateLimitError: "Too many requests sent from your connection. Please try again in a few minutes.",
+    fieldsToFix: "Some fields need to be corrected.",
+    closeLabel: "Close dialog",
+    auditHeadline: { before: "", highlight: "Express", after: " scoping call in 20 min" },
+    diagnosticHeadline: { before: "Encourage ", highlight: "collaboration", after: " to boost efficiency" },
+    introStrong: "Get your teams on board.",
+    introText:
+      "Map your Odoo flows, n8n / Make automations and AI agents to eliminate duplicate data entry, starting from a clear plan.",
+    bullets: [
+      "Odoo ERP audit: inventory, quotes & invoicing",
+      "Connected n8n / Make & WhatsApp workflows",
+      "Reply within 24 business hours, no commitment",
+    ],
+    auditTitle: "Book an audit (20 min)",
+    diagnosticTitle: "Free assessment",
+    sentTitle: "Thank you, your request has been sent.",
+    sentFollowUp: (email: string) => `We will get back to you${email ? ` at ${email}` : ""} within 24 business hours.`,
+    syncing: "Syncing…",
+    saved: "Request saved.",
+    honeypotLabel: "Website",
+    nameLabel: "Name",
+    emailLabel: "Email",
+    phoneLabel: "Phone",
+    companyLabel: "Company",
+    messageLabel: "Message",
+    consentText: "I agree that Kortex Digital may process this information to respond to my request.",
+    submit: "Send request",
+  },
+} satisfies Record<Locale, ModalCopy>;
 
 function readDraft(formData: FormData): Draft {
   const text = (key: TextField) => String(formData.get(key) ?? "").trim();
@@ -40,7 +138,7 @@ function readDraft(formData: FormData): Draft {
   };
 }
 
-async function deliverLead(intent: LeadIntent, draft: Draft, website: string): Promise<DeliveryResult> {
+async function deliverLead(intent: LeadIntent, draft: Draft, website: string, t: ModalCopy): Promise<DeliveryResult> {
   try {
     const response = await fetch("/api/leads", {
       method: "POST",
@@ -58,27 +156,29 @@ async function deliverLead(intent: LeadIntent, draft: Draft, website: string): P
     });
 
     if (response.ok) return { ok: true };
-    if (response.status === 429) return { ok: false, errors: { fields: {}, global: RATE_LIMIT_ERROR } };
+    if (response.status === 429) return { ok: false, errors: { fields: {}, global: t.rateLimitError } };
 
     if (response.status === 400) {
       const body = (await response.json().catch(() => null)) as { fields?: Record<string, string[]> } | null;
       const fields: FormErrors["fields"] = {};
       for (const key of Object.keys(body?.fields ?? {})) {
-        if (key in FIELD_MESSAGES) fields[key as FieldName] = FIELD_MESSAGES[key as FieldName];
+        if (key in t.fieldMessages) fields[key as FieldName] = t.fieldMessages[key as FieldName];
       }
       if (Object.keys(fields).length > 0) {
-        return { ok: false, errors: { fields, global: "Certains champs sont à corriger." } };
+        return { ok: false, errors: { fields, global: t.fieldsToFix } };
       }
     }
 
-    return { ok: false, errors: { fields: {}, global: GENERIC_ERROR } };
+    return { ok: false, errors: { fields: {}, global: t.genericError } };
   } catch {
-    return { ok: false, errors: { fields: {}, global: GENERIC_ERROR } };
+    return { ok: false, errors: { fields: {}, global: t.genericError } };
   }
 }
 
 export function DiagnosticModal() {
-  const { open, intent, closeModal } = useLeadModal();
+  const { open, intent, prefillMessage, requestId, closeModal } = useLeadModal();
+  const locale = useLocale();
+  const t = COPY[locale];
   const titleId = useId();
   const errorSummaryId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -89,6 +189,7 @@ export function DiagnosticModal() {
   const [errors, setErrors] = useState<FormErrors>(noErrors);
   const confirming = optimistic.status === "sent" && submission.status !== "sent";
   const hasErrors = Boolean(errors.global) || Object.keys(errors.fields).length > 0;
+  const headline = intent === "AUDIT" ? t.auditHeadline : t.diagnosticHeadline;
 
   useEffect(() => {
     if (!open) {
@@ -127,7 +228,7 @@ export function DiagnosticModal() {
     setErrors(noErrors);
     setOptimistic(next);
 
-    const result = await deliverLead(intent, values, String(formData.get("website") ?? ""));
+    const result = await deliverLead(intent, values, String(formData.get("website") ?? ""), t);
     startTransition(() => {
       if (result.ok) {
         setSubmission(next);
@@ -176,7 +277,7 @@ export function DiagnosticModal() {
         <button
           type="button"
           onClick={handleClose}
-          aria-label="Fermer la fenêtre"
+          aria-label={t.closeLabel}
           className="absolute right-4 top-4 z-20 inline-flex h-10 w-10 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-slate-700 transition hover:bg-slate-100 hover:text-slate-950"
         >
           <svg
@@ -239,47 +340,29 @@ export function DiagnosticModal() {
             </div>
 
             <h3 className="isolate mt-4 font-[family-name:var(--font-hand)] text-[42px] font-bold leading-[1.04] text-[var(--color-text)] sm:text-[48px]">
-              {intent === "AUDIT" ? (
-                <>
-                  Cadrage{" "}
-                  <span className="relative inline-block px-1">
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-1 -z-10 h-5 -rotate-1 rounded-sm bg-[#FDE68A]"
-                    />
-                    express
-                  </span>{" "}
-                  en 20 min
-                </>
-              ) : (
-                <>
-                  Encouragez la{" "}
-                  <span className="relative inline-block px-1">
-                    <span
-                      aria-hidden="true"
-                      className="absolute inset-x-0 bottom-1 -z-10 h-5 -rotate-1 rounded-sm bg-[#FDE68A]"
-                    />
-                    collaboration
-                  </span>{" "}
-                  pour gagner en efficacité
-                </>
-              )}
+              {headline.before}
+              <span className="relative inline-block px-1">
+                <span
+                  aria-hidden="true"
+                  className="absolute inset-x-0 bottom-1 -z-10 h-5 -rotate-1 rounded-sm bg-[#FDE68A]"
+                />
+                {headline.highlight}
+              </span>
+              {headline.after}
             </h3>
 
             <p className="mt-5 text-sm leading-relaxed text-[var(--color-text-muted)]">
               <strong className="font-semibold text-[var(--color-text)]">
-                Impliquez vos équipes.
+                {t.introStrong}
               </strong>{" "}
-              Identifiez vos flux Odoo, vos automatisations n8n / Make et vos
-              agents IA pour éliminer les doubles saisies à partir d&apos;un
-              plan clair.
+              {t.introText}
             </p>
           </div>
 
           <ul className="mt-7 space-y-2 rounded-2xl border border-[var(--color-border)] bg-white/90 p-4 text-xs font-medium text-slate-700">
-            <li>• Audit Odoo ERP, stocks, devis &amp; facturation</li>
-            <li>• Workflows n8n / Make &amp; WhatsApp connectés</li>
-            <li>• Réponse sous 24 h ouvrées, sans engagement</li>
+            {t.bullets.map((bullet) => (
+              <li key={bullet}>• {bullet}</li>
+            ))}
           </ul>
         </aside>
 
@@ -289,7 +372,7 @@ export function DiagnosticModal() {
             id={titleId}
             className="pr-10 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-[var(--color-text)]"
           >
-            {intent === "AUDIT" ? "Réserver un audit (20 min)" : "Diagnostic gratuit"}
+            {intent === "AUDIT" ? t.auditTitle : t.diagnosticTitle}
           </h2>
 
           <AnimatePresence mode="wait" initial={false}>
@@ -303,16 +386,16 @@ export function DiagnosticModal() {
               transition={SPRING_CARD}
               className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
             >
-              <p className="font-semibold">Merci, votre demande est envoyée.</p>
+              <p className="font-semibold">{t.sentTitle}</p>
               <p className="mt-1">
-                Nous revenons vers vous{optimistic.email ? ` à ${optimistic.email}` : ""} sous 24 h ouvrées.
+                {t.sentFollowUp(optimistic.email)}
               </p>
               <p className="mt-3 flex items-center gap-2 text-xs font-medium text-emerald-700">
                 <span
                   aria-hidden="true"
                   className={confirming ? "h-2 w-2 rounded-full bg-emerald-400 motion-safe:animate-pulse" : "h-2 w-2 rounded-full bg-emerald-500"}
                 />
-                {confirming ? "Synchronisation en cours…" : "Demande enregistrée."}
+                {confirming ? t.syncing : t.saved}
               </p>
             </motion.div>
           ) : (
@@ -335,19 +418,19 @@ export function DiagnosticModal() {
                   tabIndex={-1}
                   className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900 outline-none"
                 >
-                  {errors.global ?? "Certains champs sont à corriger."}
+                  {errors.global ?? t.fieldsToFix}
                 </p>
               ) : null}
 
               {/* Champ piège : invisible pour les humains, rempli par les robots. */}
               <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
-                <label htmlFor="website">Site web</label>
+                <label htmlFor="website">{t.honeypotLabel}</label>
                 <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
               </div>
 
               <Field
                 id="name"
-                label="Nom"
+                label={t.nameLabel}
                 required
                 minLength={2}
                 maxLength={120}
@@ -358,7 +441,7 @@ export function DiagnosticModal() {
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field
                   id="email"
-                  label="Email"
+                  label={t.emailLabel}
                   type="email"
                   required
                   maxLength={254}
@@ -368,7 +451,7 @@ export function DiagnosticModal() {
                 />
                 <Field
                   id="phone"
-                  label="Téléphone"
+                  label={t.phoneLabel}
                   type="tel"
                   maxLength={40}
                   autoComplete="tel"
@@ -378,7 +461,7 @@ export function DiagnosticModal() {
               </div>
               <Field
                 id="company"
-                label="Entreprise"
+                label={t.companyLabel}
                 required
                 maxLength={160}
                 autoComplete="organization"
@@ -387,14 +470,15 @@ export function DiagnosticModal() {
               />
               <div>
                 <label htmlFor="message" className="mb-1 block text-sm font-semibold">
-                  Message
+                  {t.messageLabel}
                 </label>
                 <textarea
+                  key={requestId}
                   id="message"
                   name="message"
                   rows={3}
                   maxLength={2000}
-                  defaultValue={draft.message}
+                  defaultValue={draft.message ?? prefillMessage}
                   aria-invalid={errors.fields.message ? true : undefined}
                   aria-describedby={errors.fields.message ? "message-error" : undefined}
                   className="w-full rounded-2xl border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-odoo)] aria-[invalid=true]:border-rose-400"
@@ -413,7 +497,7 @@ export function DiagnosticModal() {
                     className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--color-odoo)]"
                   />
                   <span>
-                    J&apos;accepte que Kortex Digital traite ces informations pour répondre à ma demande.
+                    {t.consentText}
                   </span>
                 </label>
                 <FieldError id="consent-error" message={errors.fields.consent} />
@@ -425,7 +509,7 @@ export function DiagnosticModal() {
                 transition={SPRING_POP}
                 className="mt-1 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-odoo)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--color-odoo-dark)]"
               >
-                Envoyer la demande
+                {t.submit}
               </motion.button>
             </motion.form>
           )}

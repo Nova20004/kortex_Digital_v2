@@ -17,6 +17,10 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  experimental: {
+    // Deux layouts racines (site public `[lang]` et admin) : 404 globale dédiée.
+    globalNotFound: true,
+  },
   turbopack: {
     root: process.cwd(),
   },

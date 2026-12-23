@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { LandingContent, ProjectMetric, RoiSettings } from "@/lib/content";
+import { contentLocales } from "@/i18n/config";
 import { siteLocale } from "@/lib/site";
 
 z.config(z.locales.fr());
@@ -22,7 +23,7 @@ export const projectCategorySchema = z.enum(["ODOO", "N8N", "AI"]);
 export const projectStatusSchema = z.enum(["DRAFT", "PUBLISHED"]);
 export const leadTypeSchema = z.enum(["DIAGNOSTIC", "AUDIT"]);
 export const leadStatusSchema = z.enum(["NEW", "CONTACTED", "QUALIFIED", "ARCHIVED"]);
-export const analyticsEventTypeSchema = z.enum(["PAGE_VIEW", "SIMULATOR_VIEW", "SIMULATOR_INTERACT"]);
+export const analyticsEventTypeSchema = z.enum(["PAGE_VIEW", "SIMULATOR_VIEW", "SIMULATOR_INTERACT", "PROJECT_VIEW"]);
 
 // ---------------------------------------------------------------------------
 // Leads
@@ -94,7 +95,20 @@ export const projectUpsertSchema = z.strictObject({
     .or(z.literal("").transform(() => undefined)),
   status: projectStatusSchema,
   sortOrder: z.coerce.number().int().min(0).max(10000),
+  translations: z.lazy(() => projectTranslationsSchema).optional(),
 });
+
+/** Version anglaise optionnelle d'un projet : chaque champ vide retombe sur le français. */
+export const projectTranslationsSchema = z.strictObject({
+  en: z
+    .strictObject({
+      title: optionalText(160),
+      excerpt: optionalText(400),
+      metrics: z.array(projectMetricSchema).max(4).optional(),
+    })
+    .optional(),
+});
+export type ProjectTranslations = z.infer<typeof projectTranslationsSchema>;
 
 // ---------------------------------------------------------------------------
 // Simulateur ROI
@@ -183,7 +197,7 @@ const contentValueSchemas = {
 export type SiteContentKey = keyof typeof contentValueSchemas;
 export const siteContentKeys = Object.keys(contentValueSchemas) as SiteContentKey[];
 
-const localeSchema = z.literal(siteLocale).default(siteLocale);
+const localeSchema = z.enum(contentLocales).default(siteLocale);
 
 export const siteContentSchema = z.discriminatedUnion("key", [
   z.strictObject({ key: z.literal("hero"), locale: localeSchema, value: contentValueSchemas.hero }),
@@ -258,11 +272,17 @@ export const loginSchema = z.strictObject({
   password: z.string().min(8).max(200),
 });
 
-export const analyticsEventSchema = z.strictObject({
-  type: analyticsEventTypeSchema,
-  path: z.string().max(200).regex(/^\/\S*$/, "Chemin invalide"),
-  sessionId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
-});
+export const analyticsEventSchema = z
+  .strictObject({
+    type: analyticsEventTypeSchema,
+    path: z.string().max(200).regex(/^\/\S*$/, "Chemin invalide"),
+    sessionId: z.string().min(8).max(64).regex(/^[A-Za-z0-9_-]+$/),
+    projectId: recordIdSchema.optional(),
+  })
+  .refine((event) => (event.type === "PROJECT_VIEW") === Boolean(event.projectId), {
+    error: "projectId requis pour PROJECT_VIEW uniquement",
+    path: ["projectId"],
+  });
 
 // ---------------------------------------------------------------------------
 // Réponses d'erreur API

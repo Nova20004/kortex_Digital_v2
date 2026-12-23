@@ -9,6 +9,7 @@ import {
 } from "@/components/admin/labels";
 import { Badge, Card, EmptyState, PageHeader } from "@/components/admin/ui";
 import { AnimatedCounter, MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
+import { localePath } from "@/i18n/config";
 import { getDashboardStats } from "@/server/admin-data";
 import { requireAdminPage } from "@/server/admin-guard";
 
@@ -21,11 +22,19 @@ const pipelineColors = {
   ARCHIVED: "bg-slate-300",
 } as const;
 
+const pageLabels = {
+  "/": "Accueil",
+  "/cas-clients": "Cas clients",
+  "/tarification": "Tarification",
+} as const;
+
 export default async function AdminDashboardPage() {
   const session = await requireAdminPage();
   const stats = await getDashboardStats();
   const pipelineTotal = Object.values(stats.pipeline).reduce((sum, value) => sum + value, 0);
   const firstName = session.name.split(" ")[0] || session.name;
+  const maxPageViews = Math.max(1, ...stats.analytics.byPage.map((row) => row.fr + row.en));
+  const maxProjectViews = Math.max(1, ...stats.analytics.topProjects.map((row) => row.views));
 
   const kpis = [
     {
@@ -85,6 +94,107 @@ export default async function AdminDashboardPage() {
           </MotionItem>
         ))}
       </MotionReveal>
+
+      <Card className="p-6" labelledBy="audience-title">
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div>
+            <h2 id="audience-title" className="font-[family-name:var(--font-display)] text-lg font-bold">
+              Audience sur {stats.periodDays} jours
+            </h2>
+            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+              Visiteurs ayant accepté la mesure d&apos;audience uniquement · une vue par session et par page.
+            </p>
+          </div>
+          <p className="text-sm text-[var(--color-text-muted)]">
+            <span className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-text)]">
+              {stats.analytics.pageViews}
+            </span>{" "}
+            vues de pages ·{" "}
+            <span className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-text)]">
+              {stats.analytics.projectViews}
+            </span>{" "}
+            vues de projets
+          </p>
+        </div>
+        <div className="mt-5 grid gap-8 lg:grid-cols-2">
+          <div>
+            <h3 className="text-sm font-bold text-[var(--color-text)]">Vues par page et par langue</h3>
+            <table className="mt-3 w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs text-[var(--color-text-muted)]">
+                  <th scope="col" className="pb-2 font-semibold">Page</th>
+                  <th scope="col" className="pb-2 text-right font-semibold">FR</th>
+                  <th scope="col" className="pb-2 text-right font-semibold">EN</th>
+                  <th scope="col" className="pb-2 pl-4 font-semibold">
+                    <span className="sr-only">Répartition</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)]">
+                {stats.analytics.byPage.map((row) => (
+                  <tr key={row.page}>
+                    <th scope="row" className="py-2.5 text-left font-semibold">
+                      <a
+                        href={localePath("fr", row.page)}
+                        target="_blank"
+                        rel="noopener"
+                        className="hover:text-[var(--color-odoo)]"
+                      >
+                        {pageLabels[row.page]}
+                      </a>
+                    </th>
+                    <td className="py-2.5 text-right tabular-nums">{row.fr}</td>
+                    <td className="py-2.5 text-right tabular-nums">{row.en}</td>
+                    <td className="w-2/5 py-2.5 pl-4">
+                      <span aria-hidden="true" className="flex h-2 overflow-hidden rounded-full bg-slate-100">
+                        <span className="bg-[var(--color-odoo)]" style={{ width: `${(row.fr / maxPageViews) * 100}%` }} />
+                        <span className="bg-[var(--color-blue)]" style={{ width: `${(row.en / maxPageViews) * 100}%` }} />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="mt-2 flex items-center gap-4 text-[11px] text-[var(--color-text-muted)]" aria-hidden="true">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--color-odoo)]" /> FR
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="h-2 w-2 rounded-full bg-[var(--color-blue)]" /> EN
+              </span>
+            </p>
+          </div>
+          <div>
+            <h3 className="text-sm font-bold text-[var(--color-text)]">Projets les plus vus</h3>
+            {stats.analytics.topProjects.length === 0 ? (
+              <p className="mt-3 text-sm text-[var(--color-text-muted)]">
+                Aucune vue de projet mesurée sur la période (carte visible au moins une seconde).
+              </p>
+            ) : (
+              <ol className="mt-3 space-y-3">
+                {stats.analytics.topProjects.map((project) => (
+                  <li key={project.id}>
+                    <div className="flex items-baseline justify-between gap-3 text-sm">
+                      <Link href={`/admin/projects/${project.id}`} className="truncate font-semibold hover:text-[var(--color-odoo)]">
+                        {project.title}
+                      </Link>
+                      <span className="shrink-0 tabular-nums text-[var(--color-text-muted)]">
+                        {project.views} vue{project.views > 1 ? "s" : ""}
+                      </span>
+                    </div>
+                    <span aria-hidden="true" className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-slate-100">
+                      <span
+                        className="block h-full rounded-full bg-[var(--color-emerald)]"
+                        style={{ width: `${(project.views / maxProjectViews) * 100}%` }}
+                      />
+                    </span>
+                  </li>
+                ))}
+              </ol>
+            )}
+          </div>
+        </div>
+      </Card>
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="p-6 lg:col-span-3" labelledBy="pipeline-title">

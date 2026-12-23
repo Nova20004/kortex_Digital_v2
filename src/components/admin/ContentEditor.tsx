@@ -5,6 +5,7 @@ import { useId, useState } from "react";
 import { FormMessage, SubmitButton, TextAreaField, TextField, useActionForm } from "@/components/admin/FormControls";
 import { dateTimeFormat } from "@/components/admin/labels";
 import { AE_EASE } from "@/lib/motion";
+import type { ContentLocale } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { updateSiteContentAction } from "@/server/actions/content";
 
@@ -17,7 +18,10 @@ const sectionMeta: Record<string, { title: string; description: string; item?: s
   pipeline: { title: "Pipeline", description: "Titre et 3 étapes du pipeline d'automatisation.", item: "Étape" },
   services: { title: "Services", description: "Titre et 4 cartes du bento Services.", item: "Carte" },
   methodology: { title: "Méthode", description: "Titre et 4 étapes de la méthodologie.", item: "Étape" },
-  quote: { title: "Citation", description: "Citation flottante, auteur et fonction." },
+  quote: {
+    title: "Citation",
+    description: "Citation flottante, auteur et fonction.",
+  },
   principles: { title: "Principes", description: "Preuves et principes (3 éléments).", item: "Principe" },
   footer: { title: "Pied de page", description: "Accroche et mention légale." },
   seo: { title: "SEO", description: "Balise title (10 à 70 caractères) et meta description (50 à 170)." },
@@ -117,7 +121,7 @@ function FieldsFor({
   return null;
 }
 
-function SectionCard({ section, editable }: { section: Section; editable: boolean }) {
+function SectionCard({ section, editable, locale }: { section: Section; editable: boolean; locale: ContentLocale }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   const { state, pending, onSubmit, formRef } = useActionForm(updateSiteContentAction);
@@ -160,6 +164,7 @@ function SectionCard({ section, editable }: { section: Section; editable: boolea
           >
             <form ref={formRef} onSubmit={onSubmit} className="border-t border-[var(--color-border)] px-5 py-5">
               <input type="hidden" name="key" value={section.key} />
+              <input type="hidden" name="locale" value={locale} />
               <fieldset disabled={!editable} className="grid gap-4">
                 <legend className="sr-only">{meta.title}</legend>
                 <FieldsFor value={section.value} path={[]} sectionKey={section.key} errors={state.fields ?? {}} itemLabel={meta.item} />
@@ -178,11 +183,19 @@ function SectionCard({ section, editable }: { section: Section; editable: boolea
   );
 }
 
-export function ContentEditor({ sections, editable }: { sections: Section[]; editable: boolean }) {
+export function ContentEditor({
+  sections,
+  editable,
+  locale,
+}: {
+  sections: Section[];
+  editable: boolean;
+  locale: ContentLocale;
+}) {
   return (
     <ul className="space-y-3">
       {sections.map((section) => (
-        <SectionCard key={section.key} section={section} editable={editable} />
+        <SectionCard key={section.key} section={section} editable={editable} locale={locale} />
       ))}
     </ul>
   );

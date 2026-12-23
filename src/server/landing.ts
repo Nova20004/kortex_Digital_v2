@@ -1,20 +1,22 @@
 import { unstable_cache } from "next/cache";
+import { localeMeta, type Locale } from "@/i18n/config";
 import {
-  defaultContent,
-  defaultProjects,
   defaultRoi,
+  getDefaultContent,
+  getDefaultProjects,
   parseMetrics,
   type LandingContent,
   type LandingData,
   type LandingProject,
   type RoiSettings,
 } from "@/lib/content";
-import { siteLocale } from "@/lib/site";
+import { defaultProjectsEn, defaultProjectSlugsEn } from "@/lib/content-en";
 import { getPrisma } from "@/server/db";
 import { roiConfigSchema } from "@/server/schemas";
 
 function mergeContent(
   rows: { key: string; value: unknown }[],
+  defaultContent: LandingContent,
 ): LandingContent {
   const byKey = new Map(rows.map((row) => [row.key, row.value]));
   return {
@@ -95,11 +97,30 @@ const PLACEHOLDER_COVERS: Record<LandingProject["category"], string> = {
   AI: "/images/projects/n8n-agent.svg",
 };
 
-async function readLandingData(): Promise<LandingData> {
+/** Version anglaise d'un projet : traduction saisie en admin, sinon traduction de démonstration, sinon français. */
+function localizeProject(
+  project: LandingProject,
+  translations: unknown,
+  locale: Locale,
+): LandingProject {
+  if (locale !== "en") return project;
+  const en = asRecord(asRecord(translations).en);
+  const demo = defaultProjectsEn[defaultProjectSlugsEn[project.slug] ?? ""];
+  const metrics = parseMetrics(en.metrics);
+  return {
+    ...project,
+    title: typeof en.title === "string" && en.title ? en.title : (demo?.title ?? project.title),
+    excerpt: typeof en.excerpt === "string" && en.excerpt ? en.excerpt : (demo?.excerpt ?? project.excerpt),
+    metrics: metrics.length > 0 ? metrics : (demo?.metrics ?? project.metrics),
+  };
+}
+
+async function readLandingData(locale: Locale): Promise<LandingData> {
+  const defaultContent = getDefaultContent(locale);
   try {
     const prisma = getPrisma();
     const [contents, roi, projects] = await Promise.all([
-      prisma.siteContent.findMany({ where: { locale: siteLocale } }),
+      prisma.siteContent.findMany({ where: { locale: localeMeta[locale].contentLocale } }),
       prisma.roiConfig.findUnique({ where: { id: "default" } }),
       prisma.project.findMany({
         where: { status: "PUBLISHED" },
@@ -107,21 +128,28 @@ async function readLandingData(): Promise<LandingData> {
       }),
     ]);
 
-    const mappedProjects: LandingProject[] = projects.map((project) => ({
-      id: project.id,
-      title: project.title,
-      slug: project.slug,
-      excerpt: project.excerpt,
-      category: project.category,
-      metrics: parseMetrics(project.metrics),
-      coverImage: project.coverImage || PLACEHOLDER_COVERS[project.category],
-      sortOrder: project.sortOrder,
-      publishedAt: (project.publishedAt ?? project.createdAt).toISOString(),
-    }));
+    const mappedProjects: LandingProject[] = projects.map((project) =>
+      localizeProject(
+        {
+          id: project.id,
+          title: project.title,
+          slug: project.slug,
+          excerpt: project.excerpt,
+          category: project.category,
+          metrics: parseMetrics(project.metrics),
+          coverImage: project.coverImage || PLACEHOLDER_COVERS[project.category],
+          sortOrder: project.sortOrder,
+          publishedAt: (project.publishedAt ?? project.createdAt).toISOString(),
+        },
+        project.translations,
+        locale,
+      ),
+    );
 
+    const content = contents.length > 0 ? mergeContent(contents, defaultContent) : defaultContent;
     // Base joignable : seuls les projets réellement publiés sont affichés, même si la liste est vide.
     return {
-      content: contents.length > 0 ? mergeContent(contents) : defaultContent,
+      content,
       roi: toRoiSettings(roi),
       projects: mappedProjects,
     };
@@ -130,11 +158,12 @@ async function readLandingData(): Promise<LandingData> {
     return {
       content: defaultContent,
       roi: defaultRoi,
-      projects: defaultProjects,
+      projects: getDefaultProjects(locale),
     };
   }
 }
 
+/** Données de la landing par langue (la locale fait partie de la clé de cache). */
 export const getLandingData = unstable_cache(readLandingData, ["landing-data"], {
   tags: ["landing", "projects", "roi-config", "site-content"],
   revalidate: 3600,

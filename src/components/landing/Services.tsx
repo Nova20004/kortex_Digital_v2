@@ -2,32 +2,56 @@ import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { EditorWindow, HandArrow, HandNote, StatusMark, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
 import type { LandingContent } from "@/lib/content";
 
-const details: { icon: AppIconName; tag: string; bullets: string[] }[] = [
-  {
-    icon: "sales",
-    tag: "Odoo ERP",
-    bullets: ["CRM, ventes, stocks, achats, compta", "Modules sur-mesure maintenables", "Reprise de données et recette"],
-  },
-  {
-    icon: "workflow",
-    tag: "n8n · Make",
-    bullets: ["Connecteurs API et webhooks", "Scénarios monitorés", "Hébergement souverain possible"],
-  },
-  {
-    icon: "agent",
-    tag: "LLM + RAG",
-    bullets: ["Qualification de leads", "Support niveau 1", "Contrôle de factures"],
-  },
-  {
-    icon: "crm",
-    tag: "Senior dédié",
-    bullets: ["Un seul interlocuteur", "Experts mobilisés à la demande", "Capacité ajustée au projet"],
-  },
-];
+type ServicesCopy = {
+  intro: string;
+  details: { tag: string; bullets: string[] }[];
+  codeComment: string;
+  experts: string[];
+  leadTitle: string;
+  leadSubtitle: string;
+  connectorsNote: string;
+  dataNote: string;
+};
 
-function CodeSnippet() {
+const COPY = {
+  fr: {
+    intro: "Quatre expertises, une seule équipe. Nous choisissons l’outil le plus simple qui tient dans la durée.",
+    details: [
+      { tag: "Odoo ERP", bullets: ["CRM, ventes, stocks, achats, compta", "Modules sur-mesure maintenables", "Reprise de données et recette"] },
+      { tag: "n8n · Make", bullets: ["Connecteurs API et webhooks", "Scénarios monitorés", "Hébergement souverain possible"] },
+      { tag: "LLM + RAG", bullets: ["Qualification de leads", "Support niveau 1", "Contrôle de factures"] },
+      { tag: "Senior dédié", bullets: ["Un seul interlocuteur", "Experts mobilisés à la demande", "Capacité ajustée au projet"] },
+    ],
+    codeComment: "# synchronisé par n8n vers le transporteur",
+    experts: ["Odoo fonctionnel", "Dev Python", "Data / IA"],
+    leadTitle: "Lead senior",
+    leadSubtitle: "votre contact unique",
+    connectorsNote: "+400 connecteurs prêts",
+    dataNote: "sur vos données, pas ailleurs",
+  },
+  en: {
+    intro: "Four areas of expertise, one team. We choose the simplest tool that will stand the test of time.",
+    details: [
+      { tag: "Odoo ERP", bullets: ["CRM, sales, inventory, purchasing, accounting", "Maintainable custom modules", "Data migration and acceptance testing"] },
+      { tag: "n8n · Make", bullets: ["API connectors and webhooks", "Monitored scenarios", "Sovereign hosting available"] },
+      { tag: "LLM + RAG", bullets: ["Lead qualification", "Tier 1 support", "Invoice checks"] },
+      { tag: "Dedicated senior", bullets: ["A single point of contact", "Experts brought in on demand", "Capacity matched to the project"] },
+    ],
+    codeComment: "# synced by n8n to the carrier",
+    experts: ["Odoo functional", "Python dev", "Data / AI"],
+    leadTitle: "Senior lead",
+    leadSubtitle: "your single point of contact",
+    connectorsNote: "400+ ready-made connectors",
+    dataNote: "on your data, nowhere else",
+  },
+} satisfies Record<Locale, ServicesCopy>;
+
+const detailIcons: AppIconName[] = ["sales", "workflow", "agent", "crm"];
+
+function CodeSnippet({ t }: { t: ServicesCopy }) {
   return (
     <EditorWindow title="kortex_sale/models/sale_order.py" className="mt-6">
       <pre className="overflow-x-auto font-mono text-[11px] leading-5 text-slate-700">
@@ -37,15 +61,15 @@ function CodeSnippet() {
           {"\n"}
           {"    "}x_delivery_slot = fields.Selection(...){"\n"}
           {"    "}
-          <span className="text-slate-400"># synchronisé par n8n vers le transporteur</span>
+          <span className="text-slate-400">{t.codeComment}</span>
         </code>
       </pre>
     </EditorWindow>
   );
 }
 
-function TeamSnippet() {
-  const experts = ["Odoo fonctionnel", "Dev Python", "Data / IA"];
+function TeamSnippet({ t }: { t: ServicesCopy }) {
+  const experts = t.experts;
   return (
     <div className="mt-6 flex flex-col items-center gap-3 sm:flex-row sm:items-center">
       <div className="flex items-center gap-2 rounded-2xl border border-[var(--color-border)] bg-white px-3 py-2 shadow-sm">
@@ -53,8 +77,8 @@ function TeamSnippet() {
           KD
         </span>
         <span className="text-sm">
-          <span className="block font-semibold">Lead senior</span>
-          <span className="block text-xs text-[var(--color-text-muted)]">votre contact unique</span>
+          <span className="block font-semibold">{t.leadTitle}</span>
+          <span className="block text-xs text-[var(--color-text-muted)]">{t.leadSubtitle}</span>
         </span>
       </div>
       <HandArrow variant="right" className="hidden h-6 w-12 text-[var(--color-odoo)] sm:block" />
@@ -69,14 +93,14 @@ function TeamSnippet() {
   );
 }
 
-export function Services({ data }: { data: LandingContent["services"] }) {
+export function Services({ data, locale }: { data: LandingContent["services"]; locale: Locale }) {
+  const t = COPY[locale];
+  const details = t.details.map((detail, index) => ({ ...detail, icon: detailIcons[index] }));
   return (
     <section id="services" className="px-4 py-20 sm:py-24">
       <div className="mx-auto max-w-6xl">
         <SectionHeading title={data.title} tone="violet" />
-        <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">
-          Quatre expertises, une seule équipe. Nous choisissons l&rsquo;outil le plus simple qui tient dans la durée.
-        </p>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">{t.intro}</p>
         <MotionReveal stagger={0.1} className="mt-12 grid gap-5 md:grid-cols-6">
           {data.cards.map((card, index) => {
             const detail = details[index % details.length];
@@ -111,19 +135,19 @@ export function Services({ data }: { data: LandingContent["services"] }) {
                 </ul>
                 {index === 0 ? (
                   <div aria-hidden="true">
-                    <CodeSnippet />
+                    <CodeSnippet t={t} />
                   </div>
                 ) : null}
                 {index === 3 ? (
                   <div aria-hidden="true">
-                    <TeamSnippet />
+                    <TeamSnippet t={t} />
                   </div>
                 ) : null}
                 {index === 1 ? (
-                  <HandNote className="mt-auto pt-5 text-lg text-[var(--color-odoo)]">+400 connecteurs prêts</HandNote>
+                  <HandNote className="mt-auto pt-5 text-lg text-[var(--color-odoo)]">{t.connectorsNote}</HandNote>
                 ) : null}
                 {index === 2 ? (
-                  <HandNote className="mt-auto pt-5 text-lg text-[var(--color-odoo)]">sur vos données, pas ailleurs</HandNote>
+                  <HandNote className="mt-auto pt-5 text-lg text-[var(--color-odoo)]">{t.dataNote}</HandNote>
                 ) : null}
               </MotionItem>
             );

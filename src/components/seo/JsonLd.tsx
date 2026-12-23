@@ -1,8 +1,23 @@
-import { faqItems } from "@/lib/faq";
-import { absoluteUrl, siteLocale, siteName } from "@/lib/site";
+import { localeMeta, localePath, type Locale } from "@/i18n/config";
+import { faqByLocale } from "@/lib/faq";
+import { absoluteUrl, siteName } from "@/lib/site";
 
 type JsonLdProps = {
   description: string;
+  locale: Locale;
+};
+
+const services: Record<Locale, { knowsAbout: string[]; catalog: string; offers: string[] }> = {
+  fr: {
+    knowsAbout: ["Odoo ERP", "n8n", "Make", "Agents IA", "Automatisation des processus"],
+    catalog: "Services",
+    offers: ["Intégration Odoo sur-mesure", "Automatisation n8n / Make", "Agents IA B2B", "Audit et diagnostic des flux"],
+  },
+  en: {
+    knowsAbout: ["Odoo ERP", "n8n", "Make", "AI agents", "Process automation"],
+    catalog: "Services",
+    offers: ["Custom Odoo integration", "n8n / Make automation", "B2B AI agents", "Flow audit and diagnostic"],
+  },
 };
 
 function serialize(data: unknown): string {
@@ -10,9 +25,12 @@ function serialize(data: unknown): string {
   return JSON.stringify(data).replace(/</g, "\\u003c");
 }
 
-export function JsonLd({ description }: JsonLdProps) {
-  const home = absoluteUrl("/");
-  const organizationId = `${home}#organization`;
+export function JsonLd({ description, locale }: JsonLdProps) {
+  const root = absoluteUrl("/");
+  const home = absoluteUrl(localePath(locale, "/"));
+  const organizationId = `${root}#organization`;
+  const inLanguage = localeMeta[locale].hreflang;
+  const copy = services[locale];
 
   const graph = {
     "@context": "https://schema.org",
@@ -21,7 +39,7 @@ export function JsonLd({ description }: JsonLdProps) {
         "@type": "Organization",
         "@id": organizationId,
         name: siteName,
-        url: home,
+        url: root,
         logo: absoluteUrl("/images/logo.png"),
         description,
       },
@@ -30,7 +48,7 @@ export function JsonLd({ description }: JsonLdProps) {
         "@id": `${home}#website`,
         name: siteName,
         url: home,
-        inLanguage: siteLocale,
+        inLanguage,
         publisher: { "@id": organizationId },
       },
       {
@@ -42,16 +60,11 @@ export function JsonLd({ description }: JsonLdProps) {
         description,
         areaServed: { "@type": "Country", name: "France" },
         parentOrganization: { "@id": organizationId },
-        knowsAbout: ["Odoo ERP", "n8n", "Make", "Agents IA", "Automatisation des processus"],
+        knowsAbout: copy.knowsAbout,
         hasOfferCatalog: {
           "@type": "OfferCatalog",
-          name: "Services",
-          itemListElement: [
-            "Intégration Odoo sur-mesure",
-            "Automatisation n8n / Make",
-            "Agents IA B2B",
-            "Audit et diagnostic des flux",
-          ].map((name) => ({
+          name: copy.catalog,
+          itemListElement: copy.offers.map((name) => ({
             "@type": "Offer",
             itemOffered: { "@type": "Service", name, provider: { "@id": organizationId } },
           })),
@@ -60,8 +73,8 @@ export function JsonLd({ description }: JsonLdProps) {
       {
         "@type": "FAQPage",
         "@id": `${home}#faq`,
-        inLanguage: siteLocale,
-        mainEntity: faqItems.map((item) => ({
+        inLanguage,
+        mainEntity: faqByLocale[locale].map((item) => ({
           "@type": "Question",
           name: item.q,
           acceptedAnswer: { "@type": "Answer", text: item.a },

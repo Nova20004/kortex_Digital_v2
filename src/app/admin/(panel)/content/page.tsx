@@ -5,14 +5,17 @@ import { RoiConfigForm } from "@/components/admin/RoiConfigForm";
 import { dateTimeFormat } from "@/components/admin/labels";
 import { Card, PageHeader, ReadOnlyNotice } from "@/components/admin/ui";
 import { getContentSections, getRoiForm } from "@/server/admin-data";
+import { localeMeta } from "@/i18n/config";
 import { canEdit, requireAdminPage } from "@/server/admin-guard";
+import { getAdminLocale } from "@/server/admin-locale";
 
 export const metadata: Metadata = { title: "Contenu & ROI" };
 
 export default async function AdminContentPage() {
   const session = await requireAdminPage();
   const editable = canEdit(session);
-  const [sections, roi] = await Promise.all([getContentSections(), getRoiForm()]);
+  const locale = await getAdminLocale();
+  const [sections, roi] = await Promise.all([getContentSections(locale), getRoiForm()]);
 
   return (
     <div className="space-y-8">
@@ -23,8 +26,16 @@ export default async function AdminContentPage() {
             Contenus et <span className="hl hl-yellow">simulateur</span>
           </>
         }
-        description="Chaque enregistrement met à jour la page publique et le sitemap dès la visite suivante. La structure des sections reste fixe."
+        description="Chaque enregistrement met à jour les pages publiques et le sitemap dès la visite suivante. La structure des sections reste fixe."
       />
+
+      <p className="rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3 text-sm text-[var(--color-text-muted)]">
+        Version éditée :{" "}
+        <span className="font-semibold text-[var(--color-odoo)]">
+          {localeMeta[locale].name} ({localeMeta[locale].label})
+        </span>
+        . Changez de langue avec le sélecteur « Contenu » du menu. Le simulateur ROI est commun aux deux langues.
+      </p>
 
       {!editable ? <ReadOnlyNotice /> : null}
 
@@ -34,6 +45,8 @@ export default async function AdminContentPage() {
             Textes des sections
           </h2>
           <ContentEditor
+            key={locale}
+            locale={localeMeta[locale].contentLocale}
             editable={editable}
             sections={sections.map((section) => ({
               key: section.key,
@@ -60,7 +73,7 @@ export default async function AdminContentPage() {
                 Régénération ISR
               </h2>
               <p className="mb-4 mt-1 text-sm text-[var(--color-text-muted)]">
-                Force la reconstruction de la page d&apos;accueil et de sitemap.xml, par exemple après une modification
+                Force la reconstruction des pages publiques (FR et EN) et de sitemap.xml, par exemple après une modification
                 directe en base.
               </p>
               <RevalidateButton />

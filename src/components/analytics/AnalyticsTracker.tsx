@@ -1,5 +1,6 @@
 "use client";
 
+import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 
 const CONSENT_STORAGE_KEY = "kortex_cookie_consent_v1";
@@ -10,8 +11,10 @@ const ENDPOINT = "/api/analytics";
 const INTERACT_DEBOUNCE_MS = 800;
 const MAX_INTERACTIONS_PER_SESSION = 20;
 const SIMULATOR_SELECTOR = "#simulateur";
+const PROJECT_SELECTOR = "[data-project-id]";
+const PROJECT_DWELL_MS = 1_000;
 
-type EventType = "PAGE_VIEW" | "SIMULATOR_VIEW" | "SIMULATOR_INTERACT";
+type EventType = "PAGE_VIEW" | "SIMULATOR_VIEW" | "SIMULATOR_INTERACT" | "PROJECT_VIEW";
 
 function hasConsent(): boolean {
   try {
@@ -42,9 +45,9 @@ function clearSession() {
   }
 }
 
-function send(type: EventType) {
+function send(type: EventType, projectId?: string) {
   try {
-    const body = JSON.stringify({ type, path: window.location.pathname, sessionId: sessionId() });
+    const body = JSON.stringify({ type, path: window.location.pathname, sessionId: sessionId(), projectId });
     const blob = new Blob([body], { type: "application/json" });
     if (navigator.sendBeacon?.(ENDPOINT, blob)) return;
     void fetch(ENDPOINT, { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(
@@ -55,30 +58,72 @@ function send(type: EventType) {
   }
 }
 
-/** Un envoi par session pour les vues, plafonné pour les interactions. */
-function sendCounted(type: EventType, max: number) {
-  const key = `${SENT_PREFIX}${type}`;
+/** Un envoi par session et par clé (page, projet) pour les vues, plafonné pour les interactions. */
+function sendCounted(type: EventType, max: number, scope = window.location.pathname, projectId?: string) {
+  const key = `${SENT_PREFIX}${type}:${scope}`;
   const count = Number(window.sessionStorage.getItem(key) ?? "0");
   if (count >= max) return;
   window.sessionStorage.setItem(key, String(count + 1));
-  send(type);
+  send(type, projectId);
+}
+
+/** Vue de projet : carte visible au moins à moitié pendant une seconde, y compris après un filtrage. */
+function observeProjects(): () => void {
+  const timers = new Map<Element, number>();
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.projectId;
+        if (!id) continue;
+        if (entry.isIntersecting) {
+          if (timers.has(entry.target)) continue;
+          timers.set(
+            entry.target,
+            window.setTimeout(() => {
+              timers.delete(entry.target);
+              sendCounted("PROJECT_VIEW", 1, `project:${id}`, id);
+              observer.unobserve(entry.target);
+            }, PROJECT_DWELL_MS),
+          );
+        } else {
+          window.clearTimeout(timers.get(entry.target));
+          timers.delete(entry.target);
+        }
+      }
+    },
+    { threshold: 0.5 },
+  );
+  const observeAll = () => document.querySelectorAll(PROJECT_SELECTOR).forEach((card) => observer.observe(card));
+  observeAll();
+  const mutations = new MutationObserver(observeAll);
+  mutations.observe(document.body, { childList: true, subtree: true });
+  return () => {
+    mutations.disconnect();
+    observer.disconnect();
+    timers.forEach((timer) => window.clearTimeout(timer));
+    timers.clear();
+  };
 }
 
 /**
- * Mesure d'audience de la landing, active seulement si la catégorie "Mesure d'audience" est acceptée.
- * Observe le simulateur depuis le DOM, sans modifier ses composants.
+ * Mesure d'audience des pages publiques, active seulement si la catégorie "Mesure d'audience" est acceptée.
+ * Observe le simulateur et les cartes projets depuis le DOM, sans modifier leurs composants.
+ * Le chemin courant ne sert qu'à relancer l'effet : il n'intervient pas dans le rendu.
  */
 export function AnalyticsTracker() {
+  const pathname = usePathname();
+
   useEffect(() => {
     let stop: (() => void) | null = null;
 
     function start() {
       if (stop) return;
       sendCounted("PAGE_VIEW", 1);
+      const stopProjects = observeProjects();
 
       const simulator = document.querySelector(SIMULATOR_SELECTOR);
       if (!simulator) {
-        stop = () => undefined;
+        stop = stopProjects;
         return;
       }
 
@@ -103,6 +148,7 @@ export function AnalyticsTracker() {
       simulator.addEventListener("input", onInput);
 
       stop = () => {
+        stopProjects();
         observer.disconnect();
         simulator.removeEventListener("input", onInput);
         window.clearTimeout(timer);
@@ -125,7 +171,7 @@ export function AnalyticsTracker() {
       window.removeEventListener(CONSENT_UPDATED_EVENT, sync);
       stop?.();
     };
-  }, []);
+  }, [pathname]);
 
   return null;
 }

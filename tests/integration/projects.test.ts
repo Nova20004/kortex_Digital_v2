@@ -42,11 +42,11 @@ async function asEditor() {
 
 function expectLandingRevalidated() {
   expect(runtime.revalidatedTags).toEqual(expect.arrayContaining(["projects", "landing"]));
-  expect(runtime.revalidatedPaths).toEqual(expect.arrayContaining(["/", "/sitemap.xml"]));
+  expect(runtime.revalidatedPaths).toEqual(expect.arrayContaining(["/[lang]", "/sitemap.xml"]));
 }
 
 async function publicSlugs() {
-  const data = await getLandingData();
+  const data = await getLandingData("fr");
   return data.projects.map((project) => project.slug);
 }
 

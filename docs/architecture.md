@@ -18,13 +18,20 @@ Complète `docs/specs.md`. Stack : Next.js 16 App Router, TypeScript strict, Pri
 │   └── uploads/
 ├── src/
 │   ├── app/
-│   │   ├── layout.tsx
-│   │   ├── page.tsx
+│   │   ├── [lang]/                        # layout racine public (fr | en), generateStaticParams
+│   │   │   ├── layout.tsx                 # <html lang>, LocaleProvider, CookieBanner, AnalyticsTracker
+│   │   │   ├── page.tsx                   # landing (/ et /en)
+│   │   │   ├── cas-clients/page.tsx       # /cas-clients et /en/case-studies
+│   │   │   └── tarification/page.tsx      # /tarification et /en/pricing
+│   │   ├── global-not-found.tsx           # 404 HTML complète (deux layouts racines)
+│   │   ├── fonts.ts
 │   │   ├── globals.css
-│   │   ├── sitemap.ts
+│   │   ├── sitemap.ts                     # 6 URL + hreflang
 │   │   ├── robots.ts
+│   │   ├── opengraph-image.tsx
+│   │   ├── llms.txt/route.ts
 │   │   ├── admin/
-│   │   │   ├── layout.tsx                 # noindex, titre "%s | Kortex Admin"
+│   │   │   ├── layout.tsx                 # layout racine admin : noindex, sans CookieBanner
 │   │   │   ├── (auth)/login/page.tsx      # split-screen, sans shell
 │   │   │   └── (panel)/                   # shell admin, session obligatoire
 │   │   │       ├── layout.tsx
@@ -38,11 +45,17 @@ Complète `docs/specs.md`. Stack : Next.js 16 App Router, TypeScript strict, Pri
 │   │   │       └── settings/page.tsx      # webhook HMAC, utilisateurs, journal d'audit
 │   │   └── api/
 │   │       ├── leads/route.ts
-│   │       ├── analytics/route.ts     # soumis au consentement, landing uniquement
+│   │       ├── analytics/route.ts     # soumis au consentement, 6 URL publiques + projets publiés
 │   │       └── admin/leads/export/route.ts
+│   ├── i18n/
+│   │   ├── config.ts              # locales, localePath, resolvePublicPath, pageAlternates (pur, testable)
+│   │   └── LocaleProvider.tsx     # useLocale(), useCurrentPage()
 │   ├── components/
-│   │   ├── landing/
-│   │   ├── analytics/AnalyticsTracker.tsx   # monté sur / seulement
+│   │   ├── landing/               # dont LocaleSwitch (FR | EN)
+│   │   ├── layout/                # PublicShell, PageHero
+│   │   ├── cases/                 # CaseStudiesExplorer
+│   │   ├── pricing/               # PricingExplorer (formules + calculateur)
+│   │   ├── analytics/AnalyticsTracker.tsx   # toutes les pages publiques
 │   │   ├── admin/
 │   │   └── ui/
 │   ├── lib/
@@ -50,27 +63,31 @@ Complète `docs/specs.md`. Stack : Next.js 16 App Router, TypeScript strict, Pri
 │   │   ├── rbac.ts                # permissions par rôle (pur, testable)
 │   │   ├── project-filters.ts     # filtres cas clients (pur, testable)
 │   │   ├── csv.ts                 # export CSV anti-injection de formule
+│   │   ├── content-en.ts          # contenus et projets de démonstration en anglais
+│   │   ├── pricing.ts             # grille indicative + calculateur (pur, testable)
+│   │   ├── testimonials.ts        # retours clients (exemples badgés, avant le Lot 3B)
 │   │   └── remote-images.ts       # liste blanche IMAGE_REMOTE_HOSTS
-│   ├── proxy.ts                   # redirection optimiste /admin (ex-middleware)
+│   ├── proxy.ts                   # routage FR/EN (rewrite, 308) + redirection optimiste /admin
 │   ├── server/
 │   │   ├── db.ts
 │   │   ├── session-token.ts       # JWT jose + attributs du cookie (sans accès base)
 │   │   ├── auth.ts                # argon2id, sessions, requireRole
 │   │   ├── admin-guard.ts         # gardes pages / Server Actions, ActionState
 │   │   ├── admin-data.ts          # lectures admin (KPIs, leads, projets, contenus)
-│   │   ├── revalidate.ts          # updateTag + revalidatePath("/", "/sitemap.xml")
+│   │   ├── revalidate.ts          # updateTag + revalidatePath("/[lang]", "layout") + /sitemap.xml
+│   │   ├── admin-locale.ts        # cookie kortex_admin_locale (langue du contenu édité)
 │   │   ├── password.ts
 │   │   ├── rate-limit.ts
 │   │   ├── webhook.ts
 │   │   ├── audit.ts
 │   │   ├── consent.ts             # lecture du cookie kortex_consent
 │   │   ├── schemas.ts             # contrats Zod
-│   │   └── actions/               # auth, content, projects, leads, settings
+│   │   └── actions/               # auth, content, projects, leads, settings, admin-locale
 │   └── generated/
 │       └── prisma/
 ├── tests/
-│   ├── unit/                      # ROI, filtres, CSV, HMAC, RBAC
-│   └── integration/               # RBAC, leads, projets, audit, analytics (schéma kortex_test)
+│   ├── unit/                      # ROI, filtres, CSV, HMAC, RBAC, i18n, tarification
+│   └── integration/               # RBAC, leads, projets, audit, analytics, contenus FR/EN (schéma kortex_test)
 ├── vitest.config.mts
 ├── .env.example
 └── package.json
@@ -87,7 +104,7 @@ Règles :
 
 | Route | Mode | Source |
 | --- | --- | --- |
-| `/` | SSG / ISR, tags `landing`, `projects`, `roi-config`, `site-content` | Prisma |
+| `/`, `/cas-clients`, `/tarification` et `/en`, `/en/case-studies`, `/en/pricing` | SSG / ISR 1 h (`[lang]` = fr, en), tags `landing`, `projects`, `roi-config`, `site-content` | Prisma |
 | `/admin/login` | dynamique | — |
 | `/admin/**` | dynamique, session obligatoire (`proxy.ts` + contrôle en base) | Prisma |
 | `GET /api/admin/leads/export` | dynamique, EDITOR minimum | Prisma |
@@ -96,7 +113,7 @@ Règles :
 
 `POST /api/revalidate` n'est pas implémenté : la revalidation passe par les Server Actions admin.
 
-Lecture landing : `getLandingData()` agrège `SiteContent`, `RoiConfig`, projets `PUBLISHED`.
+Lecture landing : `getLandingData(locale)` agrège `SiteContent` de la locale de contenu (`fr-FR` / `en-US`), `RoiConfig` et les projets `PUBLISHED` (traduction anglaise appliquée si présente). La locale fait partie de la clé de cache.
 
 ## 3. Server Actions et Route Handlers
 
@@ -107,9 +124,9 @@ Les mutations admin passent par Server Actions. Les endpoints publics et l'expor
 | Contrat | Entrée | Sortie | Auth |
 | --- | --- | --- | --- |
 | `POST /api/leads` | `leadCreateSchema` | `201 { id }` | non, rate limit |
-| `POST /api/analytics` | `analyticsEventSchema`, `path` = `/` uniquement | `204` (aussi sans consentement, sans écriture) ; `403` origine étrangère | non, cookie `kortex_consent` avec `a: 1` exigé, 120 / 10 min / IP |
+| `POST /api/analytics` | `analyticsEventSchema`, `path` parmi les 6 URL publiques canoniques ; `PROJECT_VIEW` : projet publié | `204` (aussi sans consentement, sans écriture) ; `403` origine étrangère | non, cookie `kortex_consent` avec `a: 1` exigé, 120 / 10 min / IP |
 
-Collecte analytics (`AnalyticsTracker`, landing uniquement) : démarre seulement si `kortex_cookie_consent_v1.analytics` est vrai, réagit à l'événement `kortex:consent-updated`. `PAGE_VIEW` et `SIMULATOR_VIEW` une fois par session d'onglet (`sessionStorage`), `SIMULATOR_INTERACT` avec debounce 800 ms et 20 envois maximum. Envoi par `sendBeacon` (repli `fetch` keepalive), erreurs ignorées : la page n'est jamais bloquée. Retrait du consentement : arrêt immédiat et effacement du `sessionStorage`. Aucune IP, aucun cookie propre à l'analytics, identifiant de session aléatoire non persistant.
+Collecte analytics (`AnalyticsTracker`, toutes les pages publiques) : démarre seulement si `kortex_cookie_consent_v1.analytics` est vrai, réagit à l'événement `kortex:consent-updated`. `PAGE_VIEW` une fois par session d'onglet et par URL, `PROJECT_VIEW` une fois par session et par projet (carte `[data-project-id]` visible à 50 % pendant 1 s), `SIMULATOR_VIEW` une fois par session (`sessionStorage`), `SIMULATOR_INTERACT` avec debounce 800 ms et 20 envois maximum. Envoi par `sendBeacon` (repli `fetch` keepalive), erreurs ignorées : la page n'est jamais bloquée. Retrait du consentement : arrêt immédiat et effacement du `sessionStorage`. Aucune IP, aucun cookie propre à l'analytics, identifiant de session aléatoire non persistant.
 
 ### 3.2 Auth
 
@@ -124,10 +141,11 @@ Fichiers `src/server/actions/{content,projects,leads}.ts`. Toutes appellent `gua
 
 | Action | Rôles | Effet |
 | --- | --- | --- |
-| `updateSiteContentAction` | ADMIN, EDITOR | upsert `SiteContent` (clé + locale), revalidation `site-content` + `landing` |
+| `updateSiteContentAction` | ADMIN, EDITOR | upsert `SiteContent` (clé + locale `fr-FR` / `en-US`, défaut `fr-FR`), revalidation `site-content` + `landing` |
+| `setAdminLocaleAction` | tous les rôles | cookie `kortex_admin_locale` (`path=/admin`, HTTP-only) : langue du contenu édité |
 | `updateRoiConfigAction` | ADMIN, EDITOR | update `RoiConfig`, revalidation `roi-config` + `landing` |
-| `revalidateSiteAction` | ADMIN, EDITOR | tous les tags + `/` + `/sitemap.xml` |
-| `saveProjectAction` | ADMIN, EDITOR | création ou mise à jour, `publishedAt`, contrôle `coverImage`, revalidation `projects` |
+| `revalidateSiteAction` | ADMIN, EDITOR | tous les tags + toutes les pages `[lang]` + `/sitemap.xml` |
+| `saveProjectAction` | ADMIN, EDITOR | création ou mise à jour, `publishedAt`, contrôle `coverImage`, version anglaise facultative (`translations.en`), revalidation `projects` |
 | `toggleProjectStatusAction` | ADMIN, EDITOR | `DRAFT` / `PUBLISHED` |
 | `moveProjectAction` | ADMIN, EDITOR | échange avec le voisin et renumérotation 1..n (transaction) |
 | `deleteProjectAction` | ADMIN, EDITOR | suppression + revalidation |
@@ -143,7 +161,7 @@ Actions de `src/server/actions/settings.ts` : `guardAction("ADMIN")`, puis `reva
 
 Signature webhook : `X-Kortex-Signature: sha256=HMAC_SHA256(secret, "<X-Kortex-Timestamp>.<corps brut>")`. Le récepteur refuse tout horodatage à plus de 300 s de son heure et compare à temps constant (`verifySignature()` dans `src/server/webhook.ts`, rappel et extrait Node sur `/admin/settings`).
 
-La revalidation passe par `refreshLanding()` (`src/server/revalidate.ts`) : `updateTag` (réservé aux Server Actions en Next 16) puis `revalidatePath("/")` et `revalidatePath("/sitemap.xml")`.
+La revalidation passe par `refreshLanding()` (`src/server/revalidate.ts`) : `updateTag` (réservé aux Server Actions en Next 16) puis `revalidatePath("/[lang]", "layout")` (les six pages publiques) et `revalidatePath("/sitemap.xml")`.
 
 | Handler | Rôles | Notes |
 | --- | --- | --- |
@@ -173,10 +191,12 @@ Fichier : `src/server/schemas.ts` (messages Zod en français via `z.config(z.loc
 
 ```ts
 {
-  type: "PAGE_VIEW" | "SIMULATOR_VIEW" | "SIMULATOR_INTERACT";
-  path: "/";
+  type: "PAGE_VIEW" | "SIMULATOR_VIEW" | "SIMULATOR_INTERACT" | "PROJECT_VIEW";
+  path: string;          // une des 6 URL publiques canoniques (contrôle dans la route)
   sessionId: string;     // uuid, généré côté client, non personnel
+  projectId?: string;    // obligatoire pour PROJECT_VIEW uniquement ; projet publié
 }
+// Persisté : type, path, sessionId, locale (déduite de path), entityId (= projectId)
 ```
 
 ### 4.3 `projectUpsertSchema`
@@ -192,8 +212,11 @@ Fichier : `src/server/schemas.ts` (messages Zod en français via `z.config(z.loc
   coverImage?: string;
   status: "DRAFT" | "PUBLISHED";
   sortOrder: number;     // int >= 0
+  translations?: { en?: { title?: string; excerpt?: string; metrics?: { label: string; value: string }[] } };
 }
 ```
+
+Champs anglais vides : repli sur le français à l'affichage (`/en`).
 
 ### 4.4 `roiConfigSchema`
 
@@ -227,7 +250,7 @@ Clés autorisées :
 - `footer`
 - `seo`
 
-Chaque clé a un schéma dédié (titres, textes, listes). Rejet si clé inconnue.
+Chaque clé a un schéma dédié (titres, textes, listes). Rejet si clé inconnue. `locale` : `fr-FR` (défaut) ou `en-US`.
 
 ### 4.6 `leadUpdateSchema`
 
@@ -278,22 +301,22 @@ Voir `prisma/schema.prisma`.
 | Entité | Rôle |
 | --- | --- |
 | `User` | Comptes admin, rôle RBAC, hash mot de passe |
-| `Project` | Cas clients, catégorie, statut, ordre, métriques JSON |
+| `Project` | Cas clients, catégorie, statut, ordre, métriques JSON, traductions JSON (`en`) |
 | `Lead` | Demandes diagnostic / audit, statut CRM, notes |
-| `SiteContent` | Documents JSON par clé de section |
+| `SiteContent` | Documents JSON par clé de section et par locale (`fr-FR`, `en-US`) |
 | `RoiConfig` | Singleton des paramètres du simulateur |
 | `WebhookConfig` | Singleton URL / secret HMAC / activation |
 | `AuditLog` | Journal des actions admin |
-| `AnalyticsEvent` | Visites et interactions simulateur |
+| `AnalyticsEvent` | Vues de pages (par URL et langue), vues de projets (`entityId`), interactions simulateur |
 
 Index principaux :
 
 - `User.email` unique
 - `Project.slug` unique ; `(status, sortOrder)` ; `category`
 - `Lead.status` ; `Lead.createdAt` ; `Lead.email`
-- `SiteContent.key` unique
+- `SiteContent.(key, locale)` unique
 - `AuditLog.createdAt` ; `AuditLog.actorId`
-- `AnalyticsEvent.(type, createdAt)`
+- `AnalyticsEvent.(type, createdAt)` ; `(type, entityId)` ; `(path, createdAt)`
 
 `RoiConfig` et `WebhookConfig` utilisent `id = "default"`.
 
@@ -320,7 +343,7 @@ export function computeAnnualHoursSaved(input: {
 - Pages admin : `loading.tsx` et `error.tsx` par segment.
 - Formulaires : état pending, message d'erreur Zod champ par champ, message global si 429 / 500.
 - Landing : fallback seed si une clé `SiteContent` manque, sans casser le SSG.
-- `not-found.tsx` public et admin.
+- `global-not-found.tsx` (bilingue) pour les URL sans route ; `not-found.tsx` des segments admin.
 
 ## 9. Sécurité d'implémentation
 
@@ -359,3 +382,16 @@ pnpm test:integration  # PostgreSQL requis, schéma kortex_test
 ```
 
 Tests d'intégration : base dérivée de `DATABASE_URL` avec `?schema=kortex_test` (ou `TEST_DATABASE_URL`), schéma `public` refusé, `prisma migrate deploy` en global setup, tables vidées avant chaque test après vérification de `current_schema()`. `next/headers`, `next/cache`, `next/navigation` et `after()` sont simulés (`tests/integration/setup.ts`) pour appeler Server Actions et Route Handlers directement.
+
+## 12. Internationalisation et pages publiques (Phase 3, Lot 3A)
+
+- **URL** : français sans préfixe (`/`, `/cas-clients`, `/tarification`), anglais sous `/en` avec slugs traduits (`/en`, `/en/case-studies`, `/en/pricing`). Les pages vivent dans `src/app/[lang]/…` (slugs internes français) ; `src/proxy.ts` réécrit `/x` vers `/fr/x` et `/en/<slug anglais>` vers `/en/<slug interne>`, et redirige en 308 les doublons (`/fr/...`, `/en/cas-clients`, `/en/tarification`). Source unique : `src/i18n/config.ts` (`localePath`, `resolvePublicPath`, `parsePublicPath`, `publicUrls`, `pageAlternates`).
+- **Deux layouts racines** : `src/app/[lang]/layout.tsx` (public, `<html lang>` par langue, `CookieBanner`, `AnalyticsTracker`) et `src/app/admin/layout.tsx` (admin, `lang="fr"`, sans bandeau cookies). Conséquence Next 16 : `experimental.globalNotFound` et `src/app/global-not-found.tsx`.
+- **Textes** : dictionnaires par composant `COPY[locale]` (FR identique à l'existant) ; `useLocale()` côté client (contexte fourni par le layout), prop `locale` côté serveur. La page courante (`useCurrentPage()`) est fournie par `PublicShell` : `usePathname()` n'est pas utilisé pour le rendu, à cause des écarts d'hydratation avec les rewrites du proxy. Nombres et montants formatés de façon déterministe (`formatNumber`, `formatEuro`), sans dépendre d'ICU.
+- **Contenus éditables** : `SiteContent` par locale de contenu (`fr-FR`, `en-US`), repli sur `getDefaultContent(locale)` (`src/lib/content.ts`, `src/lib/content-en.ts`). Projets : `Project.translations.en`, repli champ par champ sur le français ; les projets de démonstration ont une traduction par défaut (clé : slug).
+- **Admin** : le switch FR | EN choisit la langue du contenu édité (cookie `kortex_admin_locale`) pour `/admin/content` et le lien « Voir le site public » ; la version anglaise d'un projet est un bloc du formulaire projet. L'interface admin reste en français.
+- **SEO** : `alternates` par page (canonical de la langue + `fr-FR`, `en`, `x-default` vers le français), `og:locale` par langue, image Open Graph déclarée explicitement (`ogImage` dans `src/lib/site.ts`, car un `openGraph` défini dans `[lang]` remplace l'image héritée du fichier racine), JSON-LD et FAQ localisés, `sitemap.xml` de 6 entrées avec alternates, `llms.txt` listant les pages.
+- **Cas clients** : `getTestimonials(locale, quote)` (citation éditable de la landing + exemples badgés « Exemple »), satisfaction moyenne, filtre unique (Tous / Odoo ERP / n8n & Agents IA) appliqué aux retours et aux projets (`ProjectFilters` en mode contrôlé).
+- **Tarification** : `src/lib/pricing.ts` (formules indicatives « à partir de », remise annuelle 15 %, outils remplaçables et coût moyen par utilisateur, temps récupéré par service, `computeSavings`, `buildProposalSummary`). Aucun achat : chaque CTA ouvre `DiagnosticModal` avec le résumé dans le message (`openModal(intent, { message, source })`).
+- **Tableau de bord** : vues par page et par langue sur 30 jours, projets les plus vus (`getDashboardStats().analytics`).
+

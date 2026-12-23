@@ -1,11 +1,13 @@
 "use client";
 
 import { motion, useInView } from "framer-motion";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { HandArrow, HandNote } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
 import { AnimatedCounter, HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import type { RoiSettings } from "@/lib/content";
 import { SPRING_CARD, SPRING_POP, VIEWPORT } from "@/lib/motion";
 import { computeAnnualHoursSaved } from "@/lib/roi";
@@ -14,19 +16,133 @@ const HOURS_PER_FTE_WEEK = 35;
 
 type RingNode = { label: string; icon: AppIconName; angle: number; target: "workflow" | "agent" };
 
-const sources: RingNode[] = [
-  { label: "Site web", icon: "website", angle: -90, target: "workflow" },
-  { label: "E-mails", icon: "mail", angle: -18, target: "agent" },
-  { label: "Tableurs", icon: "accounting", angle: 54, target: "agent" },
-  { label: "WhatsApp", icon: "whatsapp", angle: 126, target: "workflow" },
-  { label: "PDF fournisseurs", icon: "invoice", angle: 198, target: "workflow" },
-];
+type RoiCopy = {
+  sources: RingNode[];
+  workflowLabel: string;
+  agentLabel: string;
+  ringSources: string;
+  ringAutomates: string;
+  ringTruth: string;
+  collaborators: (count: number) => string;
+  kicker: ReactNode;
+  title: string;
+  highlight: string;
+  intro: string;
+  stepSources: string;
+  stepAutomation: string;
+  windowTitle: string;
+  sliderCollaborators: string;
+  sliderHours: string;
+  hoursUnit: string;
+  formulaTitle: string;
+  formulaCollaborators: string;
+  formulaHours: string;
+  formulaWeeks: string;
+  formulaAutomatable: string;
+  percentSuffix: string;
+  perYearSuffix: string;
+  perMonth: string;
+  perYear: string;
+  equivalent: string;
+  fteSuffix: string;
+  potential: string;
+  footnote: (hoursPerFte: number, weeks: number) => ReactNode;
+};
+
+const COPY = {
+  fr: {
+    sources: [
+      { label: "Site web", icon: "website", angle: -90, target: "workflow" },
+      { label: "E-mails", icon: "mail", angle: -18, target: "agent" },
+      { label: "Tableurs", icon: "accounting", angle: 54, target: "agent" },
+      { label: "WhatsApp", icon: "whatsapp", angle: 126, target: "workflow" },
+      { label: "PDF fournisseurs", icon: "invoice", angle: 198, target: "workflow" },
+    ],
+    workflowLabel: "n8n / Make",
+    agentLabel: "Agents IA",
+    ringSources: "vos sources",
+    ringAutomates: "automatise",
+    ringTruth: "une seule vérité,",
+    collaborators: (count) => `${count} collaborateur${count > 1 ? "s" : ""}`,
+    kicker: <>Chiffrez avant d&rsquo;investir !</>,
+    title: "Simulateur ROI",
+    highlight: "ROI",
+    intro:
+      "Vos sources alimentent n8n, Make et les agents IA, qui écrivent directement dans Odoo. Réglez les curseurs : le temps récupéré se calcule en direct.",
+    stepSources: "Sources",
+    stepAutomation: "n8n / Make & Agents IA",
+    windowTitle: "Kortex · Estimation du temps récupéré",
+    sliderCollaborators: "Collaborateurs concernés",
+    sliderHours: "Heures manuelles / semaine / personne",
+    hoursUnit: " h",
+    formulaTitle: "Formule",
+    formulaCollaborators: "collaborateurs",
+    formulaHours: "manuelles / sem.",
+    formulaWeeks: "semaines",
+    formulaAutomatable: "automatisables",
+    percentSuffix: " %",
+    perYearSuffix: " h / an",
+    perMonth: "Par mois",
+    perYear: "Par an",
+    equivalent: "Équivalent",
+    fteSuffix: " ETP",
+    potential: "Potentiel exploité",
+    footnote: (hoursPerFte, weeks) => (
+      <>
+        ETP calculé sur {hoursPerFte} h × {weeks} semaines. Estimation indicative, affinée pendant l&rsquo;audit.
+      </>
+    ),
+  },
+  en: {
+    sources: [
+      { label: "Website", icon: "website", angle: -90, target: "workflow" },
+      { label: "Emails", icon: "mail", angle: -18, target: "agent" },
+      { label: "Spreadsheets", icon: "accounting", angle: 54, target: "agent" },
+      { label: "WhatsApp", icon: "whatsapp", angle: 126, target: "workflow" },
+      { label: "Supplier PDFs", icon: "invoice", angle: 198, target: "workflow" },
+    ],
+    workflowLabel: "n8n / Make",
+    agentLabel: "AI agents",
+    ringSources: "your sources",
+    ringAutomates: "automates",
+    ringTruth: "a single source of truth,",
+    collaborators: (count) => `${count} team member${count > 1 ? "s" : ""}`,
+    kicker: <>Run the numbers before you invest!</>,
+    title: "ROI Simulator",
+    highlight: "ROI",
+    intro:
+      "Your sources feed n8n, Make and AI agents, which write straight into Odoo. Move the sliders: the time you get back is calculated live.",
+    stepSources: "Sources",
+    stepAutomation: "n8n / Make & AI agents",
+    windowTitle: "Kortex · Time saved estimate",
+    sliderCollaborators: "Team members involved",
+    sliderHours: "Manual hours / week / person",
+    hoursUnit: " h",
+    formulaTitle: "Formula",
+    formulaCollaborators: "team members",
+    formulaHours: "manual / wk",
+    formulaWeeks: "weeks",
+    formulaAutomatable: "automatable",
+    percentSuffix: "%",
+    perYearSuffix: " h / yr",
+    perMonth: "Per month",
+    perYear: "Per year",
+    equivalent: "Equivalent",
+    fteSuffix: " FTE",
+    potential: "Potential captured",
+    footnote: (hoursPerFte, weeks) => (
+      <>
+        FTE based on {hoursPerFte} h × {weeks} weeks. Indicative estimate, refined during the audit.
+      </>
+    ),
+  },
+} satisfies Record<Locale, RoiCopy>;
 
 const OUTER = 40;
 const MIDDLE = 25;
 const automations = {
-  workflow: { label: "n8n / Make", icon: "workflow" as AppIconName, angle: 180, ring: "ring-blue-200", text: "text-[var(--color-blue)]" },
-  agent: { label: "Agents IA", icon: "agent" as AppIconName, angle: 0, ring: "ring-emerald-200", text: "text-[var(--color-emerald)]" },
+  workflow: { icon: "workflow" as AppIconName, angle: 180, ring: "ring-blue-200", text: "text-[var(--color-blue)]" },
+  agent: { icon: "agent" as AppIconName, angle: 0, ring: "ring-emerald-200", text: "text-[var(--color-emerald)]" },
 };
 
 function polar(angle: number, radius: number) {
@@ -37,7 +153,9 @@ function polar(angle: number, radius: number) {
   };
 }
 
-function ArchitectureRing({ collaborators }: { collaborators: number }) {
+function ArchitectureRing({ collaborators, t }: { collaborators: number; t: RoiCopy }) {
+  const sources = t.sources;
+  const labels = { workflow: t.workflowLabel, agent: t.agentLabel };
   const workflow = polar(automations.workflow.angle, MIDDLE);
   const agent = polar(automations.agent.angle, MIDDLE);
   const middles = { workflow, agent };
@@ -113,7 +231,7 @@ function ArchitectureRing({ collaborators }: { collaborators: number }) {
             >
               <AppIcon name={node.icon} className="h-7 w-7" />
             </span>
-            <span className="whitespace-nowrap rounded bg-white/80 px-1 text-xs font-bold text-[var(--color-text)]">{node.label}</span>
+            <span className="whitespace-nowrap rounded bg-white/80 px-1 text-xs font-bold text-[var(--color-text)]">{labels[key]}</span>
           </div>
         );
       })}
@@ -130,13 +248,13 @@ function ArchitectureRing({ collaborators }: { collaborators: number }) {
         </span>
       </div>
 
-      <HandNote className="absolute left-0 top-1 text-base text-[var(--color-text-muted)]">vos sources</HandNote>
-      <HandNote className="absolute bottom-[30%] left-[28%] text-base text-[var(--color-blue)]">automatise</HandNote>
+      <HandNote className="absolute left-0 top-1 text-base text-[var(--color-text-muted)]">{t.ringSources}</HandNote>
+      <HandNote className="absolute bottom-[30%] left-[28%] text-base text-[var(--color-blue)]">{t.ringAutomates}</HandNote>
       <div className="absolute right-0 top-0 flex flex-col items-end text-right text-[var(--color-odoo)]">
         <HandNote className="text-base">
-          une seule vérité,
+          {t.ringTruth}
           <br />
-          {collaborators} collaborateur{collaborators > 1 ? "s" : ""}
+          {t.collaborators(collaborators)}
         </HandNote>
         <HandArrow variant="down" className="mr-10 h-9 w-6 rotate-[35deg]" />
       </div>
@@ -145,6 +263,8 @@ function ArchitectureRing({ collaborators }: { collaborators: number }) {
 }
 
 export function RoiSimulator({ roi }: { roi: RoiSettings }) {
+  const locale = useLocale();
+  const t = COPY[locale];
   const [collaborators, setCollaborators] = useState(roi.defaultCollaborators);
   const [hoursPerWeek, setHoursPerWeek] = useState(roi.defaultHoursPerWeek);
 
@@ -171,10 +291,10 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
   const share = maxHours > 0 ? Math.min(1, hoursSaved / maxHours) : 0;
 
   const formula = [
-    { value: String(collaborators), label: "collaborateurs" },
-    { value: `${hoursPerWeek} h`, label: "manuelles / sem." },
-    { value: String(roi.weeksPerYear), label: "semaines" },
-    { value: `${coefficientPercent} %`, label: "automatisables" },
+    { value: String(collaborators), label: t.formulaCollaborators },
+    { value: `${hoursPerWeek}${t.hoursUnit}`, label: t.formulaHours },
+    { value: String(roi.weeksPerYear), label: t.formulaWeeks },
+    { value: `${coefficientPercent}${t.percentSuffix}`, label: t.formulaAutomatable },
   ];
 
   return (
@@ -184,25 +304,22 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
           <span className="flex h-9 w-9 items-center justify-center rounded-xl border-2 border-[#0f172a] bg-emerald-300 text-[#0f172a] shadow-[3px_3px_0_#0f172a]">
             <AppIcon name="reporting" className="h-5 w-5" />
           </span>
-          <HandNote className="text-2xl text-[var(--color-emerald)]">Chiffrez avant d&rsquo;investir !</HandNote>
+          <HandNote className="text-2xl text-[var(--color-emerald)]">{t.kicker}</HandNote>
         </p>
         <div className="mt-3">
-          <SectionHeading title="Simulateur ROI" highlight="ROI" tone="yellow" />
+          <SectionHeading title={t.title} highlight={t.highlight} tone="yellow" />
         </div>
-        <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">
-          Vos sources alimentent n8n, Make et les agents IA, qui écrivent directement dans Odoo. Réglez les curseurs :
-          le temps récupéré se calcule en direct.
-        </p>
+        <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">{t.intro}</p>
 
         <div className="mt-12 grid items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
           <div>
             <MotionReveal variant="scale">
-              <ArchitectureRing collaborators={collaborators} />
+              <ArchitectureRing collaborators={collaborators} t={t} />
             </MotionReveal>
             <ol className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-700">
-              <li className="rounded-full border border-[var(--color-border)] bg-white px-3 py-1">Sources</li>
+              <li className="rounded-full border border-[var(--color-border)] bg-white px-3 py-1">{t.stepSources}</li>
               <li aria-hidden="true" className="text-slate-400">→</li>
-              <li className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-blue-800">n8n / Make & Agents IA</li>
+              <li className="rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-blue-800">{t.stepAutomation}</li>
               <li aria-hidden="true" className="text-slate-400">→</li>
               <li className="rounded-full border border-[var(--color-odoo)]/30 bg-[#f6eef4] px-3 py-1 text-[var(--color-odoo)]">Odoo ERP</li>
             </ol>
@@ -213,13 +330,13 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
               <span className="h-2.5 w-2.5 rounded-full bg-rose-300" aria-hidden="true" />
               <span className="h-2.5 w-2.5 rounded-full bg-amber-300" aria-hidden="true" />
               <span className="h-2.5 w-2.5 rounded-full bg-emerald-300" aria-hidden="true" />
-              <span className="ml-2 text-xs font-medium text-[var(--color-text-muted)]">Kortex · Estimation du temps récupéré</span>
+              <span className="ml-2 text-xs font-medium text-[var(--color-text-muted)]">{t.windowTitle}</span>
             </div>
 
             <div className="space-y-6 p-6 sm:p-8">
               <SliderField
                 id="collaborators"
-                label="Collaborateurs concernés"
+                label={t.sliderCollaborators}
                 unit=""
                 min={roi.minCollaborators}
                 max={roi.maxCollaborators}
@@ -228,8 +345,8 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
               />
               <SliderField
                 id="hours"
-                label="Heures manuelles / semaine / personne"
-                unit=" h"
+                label={t.sliderHours}
+                unit={t.hoursUnit}
                 min={roi.minHoursPerWeek}
                 max={roi.maxHoursPerWeek}
                 value={hoursPerWeek}
@@ -237,7 +354,7 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
               />
 
               <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4">
-                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">Formule</p>
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">{t.formulaTitle}</p>
                 <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-3">
                   {formula.map((item, index) => (
                     <span key={item.label} className="flex items-center gap-2">
@@ -264,27 +381,24 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
                     =
                   </span>
                   <span className="rounded-xl bg-[var(--color-odoo)] px-3 py-2 font-[family-name:var(--font-display)] text-sm font-bold text-white">
-                    <AnimatedCounter value={hoursSaved} suffix=" h / an" duration={0.8} />
+                    <AnimatedCounter value={hoursSaved} suffix={t.perYearSuffix} duration={0.8} />
                   </span>
                 </div>
               </div>
 
               <dl className="grid grid-cols-3 gap-3" aria-live="polite">
-                <SummaryTile label="Par mois" value={monthly} suffix=" h" tone="text-[var(--color-blue)]" />
-                <SummaryTile label="Par an" value={hoursSaved} suffix=" h" tone="text-[var(--color-odoo)]" highlight />
-                <SummaryTile label="Équivalent" value={fte} decimals={1} suffix=" ETP" tone="text-[var(--color-emerald)]" />
+                <SummaryTile label={t.perMonth} value={monthly} suffix={t.hoursUnit} tone="text-[var(--color-blue)]" />
+                <SummaryTile label={t.perYear} value={hoursSaved} suffix={t.hoursUnit} tone="text-[var(--color-odoo)]" highlight />
+                <SummaryTile label={t.equivalent} value={fte} decimals={1} suffix={t.fteSuffix} tone="text-[var(--color-emerald)]" />
               </dl>
               <div>
                 <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-text-muted)]">
-                  <span>Potentiel exploité</span>
-                  <AnimatedCounter value={Math.round(share * 100)} suffix=" %" duration={0.8} className="text-[var(--color-odoo)]" />
+                  <span>{t.potential}</span>
+                  <AnimatedCounter value={Math.round(share * 100)} suffix={t.percentSuffix} duration={0.8} className="text-[var(--color-odoo)]" />
                 </div>
                 <Gauge value={share} />
               </div>
-              <p className="text-xs leading-5 text-[var(--color-text-muted)]">
-                ETP calculé sur {HOURS_PER_FTE_WEEK} h × {roi.weeksPerYear} semaines. Estimation indicative, affinée
-                pendant l&rsquo;audit.
-              </p>
+              <p className="text-xs leading-5 text-[var(--color-text-muted)]">{t.footnote(HOURS_PER_FTE_WEEK, roi.weeksPerYear)}</p>
             </div>
           </div>
         </div>

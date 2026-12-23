@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { parsePublicPath, publicUrls } from "@/i18n/config";
 import { CONSENT_COOKIE, hasAnalyticsConsent } from "@/server/consent";
 import { getPrisma } from "@/server/db";
 import { getClientIp, rateLimit } from "@/server/rate-limit";
@@ -6,7 +7,7 @@ import { analyticsEventSchema } from "@/server/schemas";
 
 const MAX_BODY_BYTES = 1_000;
 const RATE_LIMIT = { scope: "analytics", limit: 120, windowSeconds: 10 * 60 };
-const TRACKED_PATHS = new Set(["/"]);
+const TRACKED_PATHS = new Set(publicUrls);
 
 /**
  * Mesure d'audience minimale : uniquement avec le consentement "Mesure d'audience" (cookie revérifié ici),
@@ -47,8 +48,16 @@ export async function POST(request: NextRequest) {
   const parsed = analyticsEventSchema.safeParse(body);
   if (!parsed.success || !TRACKED_PATHS.has(parsed.data.path)) return new Response(null, { status: 400 });
 
+  const { type, path, sessionId, projectId } = parsed.data;
   try {
-    await getPrisma().analyticsEvent.create({ data: parsed.data });
+    const prisma = getPrisma();
+    if (projectId) {
+      const project = await prisma.project.findFirst({ where: { id: projectId, status: "PUBLISHED" }, select: { id: true } });
+      if (!project) return new Response(null, { status: 400 });
+    }
+    await prisma.analyticsEvent.create({
+      data: { type, path, sessionId, entityId: projectId ?? null, locale: parsePublicPath(path).locale },
+    });
   } catch {
     console.error("[api/analytics] persistence failed");
   }

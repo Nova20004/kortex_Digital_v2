@@ -2,7 +2,48 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useId, useState } from "react";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import { AE_EASE, SPRING_POP, bannerSlide } from "@/lib/motion";
+
+const COPY = {
+  fr: {
+    regionLabel: "Gestion des cookies",
+    title: "Vie privée & cookies",
+    closeLabel: "Fermer sans accepter les cookies optionnels",
+    intro:
+      "Nous utilisons des cookies essentiels pour le fonctionnement du site, ainsi que des traceurs optionnels pour mesurer l'audience et affiner nos diagnostics Odoo / n8n.",
+    customize: "Personnaliser",
+    rejectAll: "Tout rejeter",
+    acceptAll: "Accepter tout",
+    essentialTitle: "Essentiels",
+    essentialBadge: "Actif",
+    essentialText: "Sécurité, navigation et mémorisation de votre choix.",
+    analyticsTitle: "Mesure d'audience",
+    analyticsText: "Statistiques anonymes de pages et de parcours.",
+    personalizationTitle: "Personnalisation",
+    personalizationText: "Préférences d'affichage et suggestions de cas clients.",
+    save: "Enregistrer mes choix",
+  },
+  en: {
+    regionLabel: "Cookie settings",
+    title: "Privacy & cookies",
+    closeLabel: "Close without accepting optional cookies",
+    intro:
+      "We use essential cookies to run the site, along with optional trackers to measure audience and refine our Odoo / n8n assessments.",
+    customize: "Customize",
+    rejectAll: "Reject all",
+    acceptAll: "Accept all",
+    essentialTitle: "Essential",
+    essentialBadge: "Always on",
+    essentialText: "Security, navigation and remembering your choice.",
+    analyticsTitle: "Audience measurement",
+    analyticsText: "Anonymous page and journey statistics.",
+    personalizationTitle: "Personalization",
+    personalizationText: "Display preferences and relevant case study suggestions.",
+    save: "Save my choices",
+  },
+} satisfies Record<Locale, Record<string, string>>;
 
 const STORAGE_KEY = "kortex_cookie_consent_v1";
 const COOKIE_NAME = "kortex_consent";
@@ -45,6 +86,8 @@ function readStoredConsent(): ConsentState | null {
 }
 
 export function CookieBanner() {
+  const locale = useLocale();
+  const t = COPY[locale];
   const [visible, setVisible] = useState(false);
   const [customizeOpen, setCustomizeOpen] = useState(false);
   const [analytics, setAnalytics] = useState(false);
@@ -114,7 +157,7 @@ export function CookieBanner() {
     {visible ? (
     <motion.aside
       key="cookie-banner"
-      aria-label="Gestion des cookies"
+      aria-label={t.regionLabel}
       variants={bannerSlide}
       initial="hidden"
       animate="show"
@@ -131,12 +174,12 @@ export function CookieBanner() {
                     aria-hidden="true"
                     className="absolute inset-x-0 bottom-0.5 -z-10 h-3 -rotate-1 rounded-sm bg-[#FDE68A]"
                   />
-                  Vie privée &amp; cookies
+                  {t.title}
                 </span>
               </h2>
               <button
                 type="button"
-                aria-label="Fermer sans accepter les cookies optionnels"
+                aria-label={t.closeLabel}
                 onClick={() => saveConsent(false, false)}
                 className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-[var(--color-text)] lg:hidden"
               >
@@ -144,9 +187,7 @@ export function CookieBanner() {
               </button>
             </div>
             <p className="mt-2.5 text-sm leading-6 text-[var(--color-text-muted)]">
-              Nous utilisons des cookies essentiels pour le fonctionnement du site, ainsi que des
-              traceurs optionnels pour mesurer l&apos;audience et affiner nos diagnostics Odoo /
-              n8n.
+              {t.intro}
             </p>
           </div>
 
@@ -160,14 +201,14 @@ export function CookieBanner() {
               transition={SPRING_POP}
               className="rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition-colors hover:border-[var(--color-text)]/30 hover:bg-slate-50"
             >
-              Personnaliser
+              {t.customize}
             </motion.button>
             <button
               type="button"
               onClick={() => saveConsent(false, false)}
               className="rounded-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-100"
             >
-              Tout rejeter
+              {t.rejectAll}
             </button>
             <motion.button
               type="button"
@@ -177,11 +218,11 @@ export function CookieBanner() {
               transition={SPRING_POP}
               className="rounded-full bg-[var(--color-odoo)] px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[filter] hover:brightness-110"
             >
-              Accepter tout
+              {t.acceptAll}
             </motion.button>
             <button
               type="button"
-              aria-label="Fermer sans accepter les cookies optionnels"
+              aria-label={t.closeLabel}
               onClick={() => saveConsent(false, false)}
               className="hidden h-9 w-9 items-center justify-center rounded-full text-slate-500 transition hover:bg-slate-100 hover:text-[var(--color-text)] lg:inline-flex"
             >
@@ -205,20 +246,20 @@ export function CookieBanner() {
             <div className="grid gap-3 sm:grid-cols-3">
               <div className="rounded-2xl border border-[var(--color-border)] bg-slate-50/70 p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-sm font-bold text-[var(--color-text)]">Essentiels</span>
+                  <span className="text-sm font-bold text-[var(--color-text)]">{t.essentialTitle}</span>
                   <span className="rounded-full bg-slate-200 px-2 py-0.5 text-[11px] font-semibold text-slate-700">
-                    Actif
+                    {t.essentialBadge}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  Sécurité, navigation et mémorisation de votre choix.
+                  {t.essentialText}
                 </p>
               </div>
 
               <label className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--color-border)] bg-white p-3.5 transition hover:border-[var(--color-odoo)]/40">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-[var(--color-text)]">
-                    Mesure d&apos;audience
+                    {t.analyticsTitle}
                   </span>
                   <input
                     type="checkbox"
@@ -228,14 +269,14 @@ export function CookieBanner() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  Statistiques anonymes de pages et de parcours.
+                  {t.analyticsText}
                 </p>
               </label>
 
               <label className="flex cursor-pointer flex-col justify-between rounded-2xl border border-[var(--color-border)] bg-white p-3.5 transition hover:border-[var(--color-odoo)]/40">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-sm font-bold text-[var(--color-text)]">
-                    Personnalisation
+                    {t.personalizationTitle}
                   </span>
                   <input
                     type="checkbox"
@@ -245,7 +286,7 @@ export function CookieBanner() {
                   />
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                  Préférences d&apos;affichage et suggestions de cas clients.
+                  {t.personalizationText}
                 </p>
               </label>
             </div>
@@ -256,7 +297,7 @@ export function CookieBanner() {
                 onClick={() => saveConsent(analytics, personalization)}
                 className="rounded-full bg-[var(--color-text)] px-5 py-2 text-sm font-semibold text-white transition hover:opacity-90"
               >
-                Enregistrer mes choix
+                {t.save}
               </button>
             </div>
           </div>

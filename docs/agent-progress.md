@@ -1,6 +1,8 @@
-# Kortex Digital — Journal d'avancement de l'agent (Phase 2)
+# Kortex Digital — Journal d'avancement de l'agent (Phases 2 et 3)
 
-Spec opérationnelle : `docs/agent-spec.md`.
+Spec opérationnelle : `docs/agent-spec.md` (Phase 3 : section 8).
+
+Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : Lot 3A livré, non commité, en attente de validation (voir la fin du journal).
 
 ---
 
@@ -218,3 +220,64 @@ Spec opérationnelle : `docs/agent-spec.md`.
 | `pnpm typecheck` | OK |
 | `pnpm build` | OK — `/` statique (ISR 1h), `/admin/settings` et `/api/analytics` dynamiques, Proxy actif |
 | `pnpm test` | OK — 10 fichiers, 76 tests (39 unitaires, 37 intégration) |
+
+---
+
+## Phase 3 — Lot 3A — i18n FR/EN, pages Cas clients et Tarification, compteur de vues (2026-12-23)
+
+### Fait
+**Routage et layouts**
+- `src/i18n/config.ts` : locales `fr` / `en`, `localePath`, `resolvePublicPath`, `parsePublicPath`, `publicUrls` (6 URL), `pageAlternates`. `src/i18n/LocaleProvider.tsx` : `useLocale()`, `useCurrentPage()`.
+- `src/proxy.ts` : réécriture FR vers `/fr/...`, slugs anglais (`/en/case-studies`, `/en/pricing`), 308 pour `/fr/...`, `/en/cas-clients`, `/en/tarification` ; garde admin inchangée.
+- `src/app/[lang]/layout.tsx` (layout racine public, `<html lang>` par langue, `CookieBanner`, `AnalyticsTracker`), `src/app/admin/layout.tsx` (layout racine admin, sans bandeau cookies), `src/app/global-not-found.tsx` (404 bilingue), `src/app/fonts.ts`, `experimental.globalNotFound`.
+
+**Traduction**
+- Tous les composants de la landing, `CookieBanner`, `DiagnosticModal`, `Navbar`, `Footer`, FAQ (`faqByLocale`) et JSON-LD : dictionnaires `COPY[locale]`, textes français inchangés. Sections de `/` identiques et dans le même ordre.
+- Contenus par défaut anglais (`src/lib/content-en.ts`) et traductions des projets de démonstration ; `getLandingData(locale)` lit `SiteContent` par locale et applique `Project.translations.en` avec repli sur le français.
+- Switch FR | EN (`LocaleSwitch`) dans la Navbar desktop et le menu mobile, vers la même page dans l'autre langue (liens `hreflang`).
+
+**Pages dédiées**
+- `/cas-clients` et `/en/case-studies` : en-tête manuscrit surligné, 3 indicateurs (satisfaction moyenne, projets publiés, retours), retours clients avec jauge de satisfaction et badge « Exemple », filtre unique Tous / Odoo ERP / n8n & Agents IA appliqué aux retours et aux projets, CTA de cadrage.
+- `/tarification` et `/en/pricing` : formules Essentiel (freelances), Croissance (PME), Sur-mesure (entreprises), bascule mensuel / annuel (-15 %), mention « tarifs indicatifs, aucun achat en ligne » ; calculateur (outils remplaçables, services Kortex, utilisateurs, coût horaire) : coûts actuels, coût cible, économie de licences et pourcentage, temps récupéré, gain annuel. Chaque CTA « Demander une proposition » ouvre `DiagnosticModal` avec un résumé pré-rempli et modifiable (`openModal(intent, { message, source })`). Aucun bouton d'achat.
+
+**Compteur de vues**
+- `AnalyticsTracker` sur toutes les pages publiques : `PAGE_VIEW` par URL, `PROJECT_VIEW` par projet (carte visible à 50 % pendant 1 s, cartes ajoutées après filtrage incluses), une fois par session d'onglet, uniquement avec consentement.
+- `POST /api/analytics` : liste blanche des 6 URL canoniques, `locale` déduite de l'URL, `entityId` pour les projets, projet publié exigé.
+- Migration `20261223124516_phase3_i18n_views` (additive) : `PROJECT_VIEW`, `Project.translations`, `AnalyticsEvent.locale` / `entityId`, deux index.
+
+**Admin**
+- Switch « Contenu FR | EN » dans le shell (cookie `kortex_admin_locale`, HTTP-only, `path=/admin`) ; `/admin/content` édite la langue choisie (rappel de la version éditée) ; lien « Voir le site public » vers la bonne langue.
+- Formulaire projet : bloc « Version anglaise (EN) » (titre, résumé, métriques), champs vides = repli sur le français.
+- Tableau de bord : carte « Audience sur 30 jours » (vues par page et par langue, projets les plus vus, totaux).
+
+**SEO** : `alternates` par page (canonical + `fr-FR`, `en`, `x-default`), `og:locale`, image Open Graph explicite, `sitemap.xml` de 6 entrées avec alternates, `llms.txt` avec les nouvelles pages et la version anglaise. Revalidation de toutes les pages `[lang]` par les Server Actions.
+
+**Tests** : `tests/unit/i18n.test.ts`, `tests/unit/pricing.test.ts`, `tests/integration/i18n-content.test.ts`, `tests/integration/analytics.test.ts` (pages EN, URL non canonique, projets publiés / brouillons, KPIs d'audience), assertion de revalidation mise à jour.
+
+**Documentation** : `docs/agent-spec.md` (section 8, écarts 8.7), `docs/architecture.md` (arborescence, contrats, section 12).
+
+### Vérifications effectuées (serveur de production local, port 3100)
+- Codes HTTP : 200 pour les 6 URL publiques ; 308 `/fr` vers `/`, `/fr/tarification` vers `/tarification`, `/en/cas-clients` vers `/en/case-studies`, `/en/tarification` vers `/en/pricing` ; 404 pour `/nope` et `/en/nope` (page bilingue) ; `/admin` redirigé vers la connexion.
+- `<html lang="en">` sur les pages anglaises, canonical et hreflang corrects, `og:locale` `en_US` / `fr_FR`, `og:image` et `twitter:image` présents, sitemap à 6 entrées avec alternates.
+- Navigateur : navigation FR / EN, switch de langue, filtres, modale pré-remplie avec le résumé de la formule et du calculateur, aucune page admin avec bandeau cookies.
+- Analytics avec consentement accordé temporairement dans le navigateur : `PAGE_VIEW` (`/en/case-studies`, `locale: en`) et `PROJECT_VIEW` (`entityId` renseigné) enregistrés ; consentement initial (refusé) restauré ensuite, `sessionStorage` vidé par le tracker.
+- Défauts trouvés et corrigés : `og:image` perdu sur les pages `[lang]` ; Navbar trop chargée à 1024 px (« Cas clients » sur deux lignes, CTA coupé).
+
+### En cours / Prochaine étape exacte
+- Lot 3A en attente de validation. Rien n'a été commité pour la Phase 3.
+- Ensuite, sur feu vert : Lot 3B (modèle et CRUD des retours clients, rotation de la citation de la landing ; fiche détaillée des leads, snapshot ROI, notes, export CSV).
+
+### Décisions & écarts
+- Décisions D4 à D7 (`docs/agent-spec.md` 8.2) ; écarts du lot en 8.7.
+- La traduction des composants de la landing a été répartie entre trois sous-agents avec des conventions strictes (FR à l'octet près, aucune modification de style), puis relue et intégrée.
+- Avertissement de build `metadataBase` sans impact constaté (8.7).
+
+### Résultat des commandes
+| Commande | Résultat |
+| --- | --- |
+| `prisma migrate status` + `migrate diff --from-config-datasource --exit-code` | OK, 3 migrations appliquées, aucune différence |
+| `pnpm lint` | OK, 0 avertissement |
+| `pnpm typecheck` | OK |
+| `pnpm build` | OK — `/[lang]` : `/fr`, `/en`, `/fr/cas-clients`, `/en/cas-clients`, `/fr/tarification`, `/en/tarification` en SSG (ISR 1 h) ; admin et API dynamiques ; Proxy actif ; 1 avertissement `metadataBase` (8.7) |
+| `pnpm test` | OK — 13 fichiers, 97 tests (53 unitaires, 44 intégration) |
+

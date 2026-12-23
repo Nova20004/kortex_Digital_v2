@@ -4,35 +4,82 @@ import { motion } from "framer-motion";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import { Logo } from "@/components/ui/Logo";
 import { SPRING_POP } from "@/lib/motion";
+import { localePath, type Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import type { LandingContent } from "@/lib/content";
 
-const columns = [
-  {
-    title: "Solutions",
-    links: [
-      { label: "Intégration Odoo ERP", href: "#services" },
-      { label: "Automatisation n8n / Make", href: "#pipeline" },
-      { label: "Agents IA B2B", href: "#services" },
+type FooterCopy = {
+  columns: { title: string; links: { label: string; href: string }[] }[];
+  promise: string;
+  cookies: string;
+};
+
+const COPY = {
+  fr: {
+    columns: [
+      {
+        title: "Solutions",
+        links: [
+          { label: "Intégration Odoo ERP", href: "/#services" },
+          { label: "Automatisation n8n / Make", href: "/#pipeline" },
+          { label: "Agents IA B2B", href: "/#services" },
+          { label: "Tarification", href: "/tarification" },
+        ],
+      },
+      {
+        title: "Ressources",
+        links: [
+          { label: "Méthode", href: "/#methode" },
+          { label: "Cas clients", href: "/cas-clients" },
+          { label: "Simulateur ROI", href: "/#simulateur" },
+          { label: "Questions fréquentes", href: "/#faq" },
+        ],
+      },
+      {
+        title: "Kortex Digital",
+        links: [
+          { label: "Principes", href: "/#principes" },
+          { label: "Résultats clients", href: "/#preuves" },
+          { label: "Diagnostic gratuit", href: "/#hero" },
+        ],
+      },
     ],
+    promise: "Zéro double saisie, promis.",
+    cookies: "Gérer les cookies",
   },
-  {
-    title: "Ressources",
-    links: [
-      { label: "Méthode", href: "#methode" },
-      { label: "Cas clients", href: "#cas-clients" },
-      { label: "Simulateur ROI", href: "#simulateur" },
-      { label: "Questions fréquentes", href: "#faq" },
+  en: {
+    columns: [
+      {
+        title: "Solutions",
+        links: [
+          { label: "Odoo ERP integration", href: "/#services" },
+          { label: "n8n / Make automation", href: "/#pipeline" },
+          { label: "B2B AI agents", href: "/#services" },
+          { label: "Pricing", href: "/tarification" },
+        ],
+      },
+      {
+        title: "Resources",
+        links: [
+          { label: "Method", href: "/#methode" },
+          { label: "Case studies", href: "/cas-clients" },
+          { label: "ROI simulator", href: "/#simulateur" },
+          { label: "FAQ", href: "/#faq" },
+        ],
+      },
+      {
+        title: "Kortex Digital",
+        links: [
+          { label: "Principles", href: "/#principes" },
+          { label: "Client results", href: "/#preuves" },
+          { label: "Free assessment", href: "/#hero" },
+        ],
+      },
     ],
+    promise: "Zero double entry, promised.",
+    cookies: "Manage cookies",
   },
-  {
-    title: "Kortex Digital",
-    links: [
-      { label: "Principes", href: "#principes" },
-      { label: "Résultats clients", href: "#preuves" },
-      { label: "Diagnostic gratuit", href: "#hero" },
-    ],
-  },
-];
+} satisfies Record<Locale, FooterCopy>;
 
 const socials = [
   {
@@ -71,6 +118,8 @@ function WatermarkGroup({ hidden = false }: { hidden?: boolean }) {
 }
 
 export function Footer({ footer }: { footer: LandingContent["footer"] }) {
+  const locale = useLocale();
+  const t = COPY[locale];
   function openCookiePreferences() {
     window.dispatchEvent(new CustomEvent("kortex:consent-open"));
   }
@@ -89,7 +138,7 @@ export function Footer({ footer }: { footer: LandingContent["footer"] }) {
                 aria-hidden="true"
                 className="absolute inset-x-0 bottom-0.5 -z-10 h-3 -rotate-1 rounded-sm bg-[#FDE68A]"
               />
-              Zéro double saisie, promis.
+              {t.promise}
             </span>
           </p>
 
@@ -114,7 +163,7 @@ export function Footer({ footer }: { footer: LandingContent["footer"] }) {
           </div>
         </MotionItem>
 
-        {columns.map((column) => (
+        {t.columns.map((column) => (
           <MotionItem key={column.title} variant="fade">
             <nav aria-label={column.title}>
               <p className="font-[family-name:var(--font-display)] text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--color-text)]">
@@ -124,7 +173,7 @@ export function Footer({ footer }: { footer: LandingContent["footer"] }) {
                 {column.links.map((link) => (
                   <li key={link.label}>
                     <motion.a
-                      href={link.href}
+                      href={localePath(locale, link.href)}
                       whileHover={{ x: 4 }}
                       whileTap={{ scale: 0.97 }}
                       transition={SPRING_POP}
@@ -147,7 +196,7 @@ export function Footer({ footer }: { footer: LandingContent["footer"] }) {
           onClick={openCookiePreferences}
           className="underline decoration-[var(--color-border)] underline-offset-4 transition hover:text-[var(--color-odoo)]"
         >
-          Gérer les cookies
+          {t.cookies}
         </button>
       </div>
 

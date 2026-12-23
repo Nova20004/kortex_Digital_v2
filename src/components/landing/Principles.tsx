@@ -4,32 +4,52 @@ import { AnimatePresence, motion } from "framer-motion";
 import { useEffect, useState } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { MotionReveal } from "@/components/ui/MotionReveal";
+import type { Locale } from "@/i18n/config";
+import { useLocale } from "@/i18n/LocaleProvider";
 import type { LandingContent } from "@/lib/content";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, VIEWPORT } from "@/lib/motion";
+
+const COPY = {
+  fr: {
+    fallbackTitle: "Principes",
+    lead: "Cadrez vos fondations.",
+    fallbackSubtitle:
+      "Chaque architecture Odoo, n8n et agent IA suit trois règles simples : ouverture technique, propriété totale de vos données et gains vérifiables.",
+    proofs: ["Code et scénarios documentés", "Accès admin remis dès le jour 1", "Indicateurs suivis chaque mois"],
+    tabsLabel: "Choisir un principe",
+  },
+  en: {
+    fallbackTitle: "Principles",
+    lead: "Set your foundations.",
+    fallbackSubtitle:
+      "Every Odoo, n8n and AI agent architecture follows three simple rules: technical openness, full ownership of your data and verifiable gains.",
+    proofs: ["Documented code and scenarios", "Admin access handed over on day 1", "KPIs tracked every month"],
+    tabsLabel: "Choose a principle",
+  },
+} satisfies Record<
+  Locale,
+  { fallbackTitle: string; lead: string; fallbackSubtitle: string; proofs: string[]; tabsLabel: string }
+>;
 
 const decor: {
   icon: AppIconName;
   accent: string;
   proofClass: string;
-  proof: string;
 }[] = [
   {
     icon: "workflow",
     accent: "bg-[var(--color-odoo)]",
     proofClass: "text-[var(--color-odoo)]",
-    proof: "Code et scénarios documentés",
   },
   {
     icon: "website",
     accent: "bg-[var(--color-blue)]",
     proofClass: "text-[#2563EB]",
-    proof: "Accès admin remis dès le jour 1",
   },
   {
     icon: "reporting",
     accent: "bg-[var(--color-emerald)]",
     proofClass: "text-[#059669]",
-    proof: "Indicateurs suivis chaque mois",
   },
 ];
 
@@ -40,6 +60,8 @@ export function Principles({
   data: LandingContent["principles"];
   intervalMs?: number;
 }) {
+  const locale = useLocale();
+  const t = COPY[locale];
   const items = data.items;
   const [activeIndex, setActiveIndex] = useState(0);
   const [paused, setPaused] = useState(false);
@@ -57,6 +79,7 @@ export function Principles({
   const safeIndex = activeIndex % items.length;
   const activeItem = items[safeIndex];
   const extra = decor[safeIndex % decor.length];
+  const proof = t.proofs[safeIndex % t.proofs.length];
 
   return (
     <section
@@ -78,16 +101,15 @@ export function Principles({
                 transition={{ duration: 0.9, ease: AE_SNAP, delay: 0.45 }}
                 className="absolute inset-x-0 bottom-1 -z-10 h-6 origin-left -rotate-1 rounded-sm bg-[#FDE68A]"
               />
-              {data.title || "Principes"}
+              {data.title || t.fallbackTitle}
             </span>
           </h2>
 
           <p className="mt-6 max-w-xl text-lg leading-8 text-[var(--color-text-muted)] sm:text-xl">
             <strong className="font-semibold text-[var(--color-text)]">
-              Cadrez vos fondations.
+              {t.lead}
             </strong>{" "}
-            {data.subtitle ??
-              "Chaque architecture Odoo, n8n et agent IA suit trois règles simples : ouverture technique, propriété totale de vos données et gains vérifiables."}
+            {data.subtitle ?? t.fallbackSubtitle}
           </p>
         </MotionReveal>
 
@@ -128,7 +150,7 @@ export function Principles({
                 <p className="mt-3 text-base leading-7 text-[var(--color-text-muted)]">{activeItem.text}</p>
 
                 <p className={`mt-auto pt-8 font-[family-name:var(--font-hand)] text-2xl font-semibold ${extra.proofClass}`}>
-                  {extra.proof}
+                  {proof}
                 </p>
               </motion.article>
             </AnimatePresence>
@@ -147,7 +169,7 @@ export function Principles({
           <div
             className="mt-5 flex flex-wrap items-center gap-2"
             role="tablist"
-            aria-label="Choisir un principe"
+            aria-label={t.tabsLabel}
           >
             {items.map((item, idx) => {
               const isActive = idx === safeIndex;

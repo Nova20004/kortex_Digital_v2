@@ -10,6 +10,8 @@ type LeadCtaButtonProps = {
   children: string;
   variant?: "primary" | "nav";
   className?: string;
+  message?: string;
+  source?: string;
 };
 
 export function LeadCtaButton({
@@ -17,13 +19,15 @@ export function LeadCtaButton({
   children,
   variant = "primary",
   className,
+  message,
+  source,
 }: LeadCtaButtonProps) {
   const { openModal } = useLeadModal();
 
   return (
     <motion.button
       type="button"
-      onClick={() => openModal(intent)}
+      onClick={() => openModal(intent, message || source ? { message, source } : undefined)}
       initial="rest"
       animate="rest"
       whileHover="hover"
