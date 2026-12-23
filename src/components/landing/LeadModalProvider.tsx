@@ -5,11 +5,15 @@ import {
   useCallback,
   useContext,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react";
 
 export type LeadIntent = "DIAGNOSTIC" | "AUDIT";
+
+/** Saisie du simulateur ROI ; le serveur recalcule l'estimation à partir de ces deux valeurs. */
+export type RoiInput = { collaborators: number; hoursPerWeek: number };
 
 export type LeadModalOptions = {
   message?: string;
@@ -23,6 +27,9 @@ type LeadModalContextValue = {
   source?: string;
   /** Incremented on every openModal call so consumers can reset prefilled fields. */
   requestId: number;
+  /** Dernière saisie du simulateur au moment de l'ouverture, null si le simulateur n'a pas été utilisé. */
+  roi: RoiInput | null;
+  reportRoi: (input: RoiInput) => void;
   openModal: (intent: LeadIntent, options?: LeadModalOptions) => void;
   closeModal: () => void;
 };
@@ -34,9 +41,16 @@ export function LeadModalProvider({ children }: { children: ReactNode }) {
   const [intent, setIntent] = useState<LeadIntent>("DIAGNOSTIC");
   const [options, setOptions] = useState<LeadModalOptions>({});
   const [requestId, setRequestId] = useState(0);
+  const [roi, setRoi] = useState<RoiInput | null>(null);
+  const roiRef = useRef<RoiInput | null>(null);
+
+  const reportRoi = useCallback((input: RoiInput) => {
+    roiRef.current = input;
+  }, []);
 
   const openModal = useCallback((nextIntent: LeadIntent, nextOptions?: LeadModalOptions) => {
     setIntent(nextIntent);
+    setRoi(roiRef.current);
     setOptions({ message: nextOptions?.message, source: nextOptions?.source });
     setRequestId((id) => id + 1);
     setOpen(true);
@@ -53,10 +67,12 @@ export function LeadModalProvider({ children }: { children: ReactNode }) {
       prefillMessage: options.message,
       source: options.source,
       requestId,
+      roi,
+      reportRoi,
       openModal,
       closeModal,
     }),
-    [open, intent, options, requestId, openModal, closeModal],
+    [open, intent, options, requestId, roi, reportRoi, openModal, closeModal],
   );
 
   return <LeadModalContext.Provider value={value}>{children}</LeadModalContext.Provider>;

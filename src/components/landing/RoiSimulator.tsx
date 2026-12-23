@@ -8,6 +8,7 @@ import { SectionHeading } from "@/components/landing/SectionHeading";
 import { AnimatedCounter, HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
 import type { Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/LocaleProvider";
+import { useLeadModal } from "@/components/landing/LeadModalProvider";
 import type { RoiSettings } from "@/lib/content";
 import { SPRING_CARD, SPRING_POP, VIEWPORT } from "@/lib/motion";
 import { computeAnnualHoursSaved } from "@/lib/roi";
@@ -267,6 +268,7 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
   const t = COPY[locale];
   const [collaborators, setCollaborators] = useState(roi.defaultCollaborators);
   const [hoursPerWeek, setHoursPerWeek] = useState(roi.defaultHoursPerWeek);
+  const { reportRoi } = useLeadModal();
 
   const hoursSaved = useMemo(
     () =>
@@ -341,7 +343,10 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
                 min={roi.minCollaborators}
                 max={roi.maxCollaborators}
                 value={collaborators}
-                onChange={setCollaborators}
+                onChange={(value) => {
+                  setCollaborators(value);
+                  reportRoi({ collaborators: value, hoursPerWeek });
+                }}
               />
               <SliderField
                 id="hours"
@@ -350,7 +355,10 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
                 min={roi.minHoursPerWeek}
                 max={roi.maxHoursPerWeek}
                 value={hoursPerWeek}
-                onChange={setHoursPerWeek}
+                onChange={(value) => {
+                  setHoursPerWeek(value);
+                  reportRoi({ collaborators, hoursPerWeek: value });
+                }}
               />
 
               <div className="rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-bg-subtle)] p-4">

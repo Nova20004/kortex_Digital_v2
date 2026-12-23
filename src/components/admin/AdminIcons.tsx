@@ -24,7 +24,8 @@ export type AdminIconName =
   | "settings"
   | "send"
   | "key"
-  | "trash";
+  | "trash"
+  | "quote";
 
 const paths: Record<AdminIconName, string[]> = {
   dashboard: ["M4 13h6V4H4z", "M14 20h6v-9h-6z", "M4 20h6v-3H4z", "M14 7h6V4h-6z"],
@@ -54,6 +55,7 @@ const paths: Record<AdminIconName, string[]> = {
   send: ["M22 2L11 13", "M22 2l-7 20-4-9-9-4z"],
   key: ["M15.5 7.5L19 4", "M21 2l-2 2", "M15.5 7.5l3 3L22 7l-3-3", "M11.4 11.6a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8z", "M11.4 11.6l4.1-4.1"],
   trash: ["M3 6h18", "M8 6V4h8v2", "M19 6l-1 14H6L5 6", "M10 11v6", "M14 11v6"],
+  quote: ["M4 5h16v11H9l-5 4z", "M8.5 9.5v2", "M8.5 9.5h1.5", "M13.5 9.5v2", "M13.5 9.5H15"],
 };
 
 export function AdminIcon({ name, ...props }: { name: AdminIconName } & SVGProps<SVGSVGElement>) {

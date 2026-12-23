@@ -1,8 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { GET as exportLeads } from "@/app/api/admin/leads/export/route";
 import { POST as createLead } from "@/app/api/leads/route";
+import { defaultRoi } from "@/lib/content";
+import { buildRoiSnapshot } from "@/lib/roi";
+import { updateLeadAction } from "@/server/actions/leads";
+import { getLeadDetail } from "@/server/admin-data";
 import { getPrisma } from "@/server/db";
 import { verifySignature } from "@/server/webhook";
-import { jsonRequest } from "./fixtures";
+import { createUser, form, idle, jsonRequest, loginAs } from "./fixtures";
 import { flushAfter } from "./next-runtime";
 
 const validLead = {
@@ -134,3 +139,99 @@ describe("webhook du lead", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 });
+
+describe("origine et estimation ROI du lead", () => {
+  const context = { sourcePath: "/en/pricing", sourceCta: "pricing:pme", locale: "en", roi: { collaborators: 999, hoursPerWeek: 6 } };
+
+  it("enregistre la page source et recalcule l'estimation avec la RoiConfig (bornée)", async () => {
+    const response = await createLead(jsonRequest("/api/leads", { ...validLead, ...context }, { "x-forwarded-for": freshIp() }));
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    const lead = await getPrisma().lead.findUniqueOrThrow({ where: { id } });
+    expect(lead).toMatchObject({ sourcePath: "/en/pricing", sourceCta: "pricing:pme", locale: "en" });
+    const expected = buildRoiSnapshot({ collaborators: 999, hoursPerWeek: 6 }, defaultRoi);
+    expect(expected.collaborators).toBe(defaultRoi.maxCollaborators);
+    expect(lead.roiSnapshot).toEqual(expected);
+  });
+
+  it("reste facultatif : sans contexte, les champs restent vides", async () => {
+    const response = await createLead(jsonRequest("/api/leads", validLead, { "x-forwarded-for": freshIp() }));
+    const { id } = (await response.json()) as { id: string };
+    const lead = await getPrisma().lead.findUniqueOrThrow({ where: { id } });
+    expect(lead).toMatchObject({ sourcePath: null, sourceCta: null, locale: null, roiSnapshot: null });
+  });
+
+  it("refuse une page source hors liste blanche, un bouton invalide ou un résultat ROI fourni par le client", async () => {
+    const cases = [
+      { sourcePath: "/admin" },
+      { sourceCta: "Bouton <script>" },
+      { locale: "de" },
+      { roi: { collaborators: 5, hoursPerWeek: 4, annualHoursSaved: 999999 } },
+    ];
+    for (const extra of cases) {
+      const response = await createLead(jsonRequest("/api/leads", { ...validLead, ...extra }, { "x-forwarded-for": freshIp() }));
+      expect(response.status).toBe(400);
+    }
+    expect(await getPrisma().lead.count()).toBe(0);
+  });
+
+  it("transmet l'origine et l'estimation dans le webhook signé", async () => {
+    await enableWebhook();
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await createLead(jsonRequest("/api/leads", { ...validLead, ...context }, { "x-forwarded-for": freshIp() }));
+    await flushAfter();
+    const payload = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(payload).toMatchObject({
+      sourcePath: "/en/pricing",
+      sourceCta: "pricing:pme",
+      locale: "en",
+      roiSnapshot: { collaborators: defaultRoi.maxCollaborators, hoursPerWeek: 6 },
+    });
+  });
+});
+
+describe("fiche lead admin", () => {
+  it("expose l'historique des mises à jour et exporte la fiche seule en CSV", async () => {
+    const editor = await createUser("EDITOR", "Éditrice fiche");
+    await loginAs(editor);
+    const prisma = getPrisma();
+    const lead = await prisma.lead.create({
+      data: {
+        name: "Fiche Test",
+        email: "fiche@kortex-test.invalid",
+        company: "Atelier Test",
+        type: "AUDIT",
+        consentAt: new Date(),
+        sourcePath: "/tarification",
+        roiSnapshot: buildRoiSnapshot({ collaborators: 10, hoursPerWeek: 5 }, defaultRoi),
+      },
+    });
+    await prisma.lead.create({
+      data: { name: "Autre", email: "autre@kortex-test.invalid", company: "Autre", type: "DIAGNOSTIC", consentAt: new Date() },
+    });
+
+    const update = await updateLeadAction(idle, form({ id: lead.id, status: "CONTACTED", internalNotes: "Rappel lundi" }));
+    expect(update.status).toBe("success");
+
+    const detail = await getLeadDetail(lead.id);
+    expect(detail).toMatchObject({ status: "CONTACTED", internalNotes: "Rappel lundi", sourcePath: "/tarification" });
+    expect(detail?.roiSnapshot?.annualHoursSaved).toBe(buildRoiSnapshot({ collaborators: 10, hoursPerWeek: 5 }, defaultRoi).annualHoursSaved);
+    expect(detail?.history).toEqual([
+      expect.objectContaining({ action: "lead.update", actor: "Éditrice fiche", details: expect.objectContaining({ from: "NEW", to: "CONTACTED" }) }),
+    ]);
+    expect(await getLeadDetail("inexistant")).toBeNull();
+
+    const response = await exportLeads(new Request(`http://localhost/api/admin/leads/export?id=${lead.id}`));
+    expect(response.status).toBe(200);
+    const csv = await response.text();
+    const lines = csv.trim().split("\r\n");
+    expect(lines).toHaveLength(2);
+    expect(lines[0]).toContain("Page source");
+    expect(lines[0]).toContain("ROI heures économisées / an");
+    expect(lines[1]).toContain("fiche@kortex-test.invalid");
+    expect(lines[1]).toContain("/tarification");
+    expect(response.headers.get("content-disposition")).toMatch(/kortex-lead-/);
+  });
+});
+

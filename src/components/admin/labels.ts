@@ -22,6 +22,14 @@ export const leadStatusTones = {
 
 export const leadTypeLabels = { DIAGNOSTIC: "Diagnostic", AUDIT: "Audit 20 min" } as const;
 
+export const leadPageLabels: Record<string, string> = {
+  "/": "Accueil",
+  "/cas-clients": "Cas clients",
+  "/tarification": "Tarification",
+};
+
+export const localeLabels: Record<string, string> = { fr: "Français", en: "Anglais" };
+
 export const projectCategoryLabels = { ODOO: "Odoo ERP", N8N: "n8n / Make", AI: "Agents IA" } as const;
 
 export const projectCategoryTones = {
@@ -44,6 +52,12 @@ export const auditActionLabels: Record<string, string> = {
   "project.publish": "Projet publié",
   "project.unpublish": "Projet dépublié",
   "project.reorder": "Ordre des projets modifié",
+  "testimonial.create": "Retour client créé",
+  "testimonial.update": "Retour client modifié",
+  "testimonial.delete": "Retour client supprimé",
+  "testimonial.publish": "Retour client publié",
+  "testimonial.unpublish": "Retour client dépublié",
+  "testimonial.reorder": "Ordre des retours clients modifié",
   "siteContent.update": "Contenu modifié",
   "roiConfig.update": "Simulateur ROI modifié",
   "site.revalidate": "Page publique régénérée",
@@ -59,6 +73,7 @@ export const auditEntityLabels: Record<string, string> = {
   auth: "Authentification",
   lead: "Leads",
   project: "Projets",
+  testimonial: "Retours clients",
   siteContent: "Contenu",
   roiConfig: "Simulateur ROI",
   site: "Site public",

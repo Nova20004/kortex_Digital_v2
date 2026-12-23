@@ -1,5 +1,6 @@
 import type { Locale } from "@/i18n/config";
 import { defaultContentEn, defaultProjectsEn } from "@/lib/content-en";
+import type { Testimonial } from "@/lib/testimonials";
 
 export type ProjectCategory = "ODOO" | "N8N" | "AI";
 
@@ -89,6 +90,8 @@ export type LandingData = {
   content: LandingContent;
   roi: RoiSettings;
   projects: LandingProject[];
+  /** Retours clients publiés ; repli sur la citation `content.quote` si aucun n'est publié. */
+  testimonials: Testimonial[];
 };
 
 export const defaultRoi: RoiSettings = {

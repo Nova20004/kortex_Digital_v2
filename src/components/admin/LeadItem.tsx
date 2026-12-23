@@ -1,13 +1,14 @@
 "use client";
 
 import { AnimatePresence, motion } from "framer-motion";
+import Link from "next/link";
 import { useId, useState } from "react";
-import { FormMessage, SelectField, SubmitButton, TextAreaField, useActionForm } from "@/components/admin/FormControls";
-import { dateTimeFormat, leadStatusLabels, leadStatusTones, leadTypeLabels } from "@/components/admin/labels";
-import { Badge } from "@/components/admin/ui";
+import { AdminIcon } from "@/components/admin/AdminIcons";
+import { LeadStatusForm } from "@/components/admin/LeadStatusForm";
+import { dateTimeFormat, leadPageLabels, leadStatusLabels, leadStatusTones, leadTypeLabels } from "@/components/admin/labels";
+import { Badge, buttonStyles } from "@/components/admin/ui";
 import { AE_EASE } from "@/lib/motion";
 import { cn } from "@/lib/utils";
-import { updateLeadAction } from "@/server/actions/leads";
 
 type LeadView = {
   id: string;
@@ -21,11 +22,12 @@ type LeadView = {
   internalNotes: string;
   createdAt: string;
   consentAt: string;
+  sourcePage: string | null;
+  hasRoi: boolean;
 };
 
 export function LeadItem({ lead, editable }: { lead: LeadView; editable: boolean }) {
   const [open, setOpen] = useState(false);
-  const { state, pending, onSubmit, formRef } = useActionForm(updateLeadAction);
   const panelId = useId();
 
   return (
@@ -42,7 +44,14 @@ export function LeadItem({ lead, editable }: { lead: LeadView; editable: boolean
             {lead.name} <span className="font-normal text-[var(--color-text-muted)]">· {lead.company}</span>
           </span>
           <span className="block text-xs text-[var(--color-text-muted)]">
-            {leadTypeLabels[lead.type]} · {dateTimeFormat.format(new Date(lead.createdAt))}
+            {[
+              leadTypeLabels[lead.type],
+              dateTimeFormat.format(new Date(lead.createdAt)),
+              lead.sourcePage ? (leadPageLabels[lead.sourcePage] ?? lead.sourcePage) : null,
+              lead.hasRoi ? "estimation ROI jointe" : null,
+            ]
+              .filter(Boolean)
+              .join(" · ")}
           </span>
         </span>
         <span className="flex items-center gap-3">
@@ -101,34 +110,16 @@ export function LeadItem({ lead, editable }: { lead: LeadView; editable: boolean
                   <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Consentement</dt>
                   <dd className="text-[var(--color-text-muted)]">Recueilli le {dateTimeFormat.format(new Date(lead.consentAt))}</dd>
                 </div>
+                <div>
+                  <Link href={`/admin/leads/${lead.id}`} className={buttonStyles.secondary}>
+                    Ouvrir la fiche complète
+                    <AdminIcon name="external" className="h-4 w-4" />
+                  </Link>
+                </div>
               </dl>
 
               {editable ? (
-                <form ref={formRef} onSubmit={onSubmit} className="grid content-start gap-3">
-                  <input type="hidden" name="id" value={lead.id} />
-                  <SelectField
-                    id={`status-${lead.id}`}
-                    name="status"
-                    label="Statut"
-                    defaultValue={lead.status}
-                    error={state.fields?.status}
-                    options={Object.entries(leadStatusLabels).map(([value, label]) => ({ value, label }))}
-                  />
-                  <TextAreaField
-                    id={`notes-${lead.id}`}
-                    name="internalNotes"
-                    label="Notes internes"
-                    hint="Visibles uniquement par l'équipe. 5000 caractères maximum."
-                    rows={5}
-                    maxLength={5000}
-                    defaultValue={lead.internalNotes}
-                    error={state.fields?.internalNotes}
-                  />
-                  <div className="flex flex-wrap items-center gap-3">
-                    <SubmitButton pending={pending}>Enregistrer</SubmitButton>
-                  </div>
-                  <FormMessage status={state.status} message={state.message} />
-                </form>
+                <LeadStatusForm id={lead.id} status={lead.status} internalNotes={lead.internalNotes} />
               ) : (
                 <div className="text-sm">
                   <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Notes internes</p>

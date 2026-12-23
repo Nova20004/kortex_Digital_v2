@@ -1,9 +1,10 @@
 import { toCsv } from "@/lib/csv";
+import { parseRoiSnapshot } from "@/lib/roi";
 import { logAudit } from "@/server/audit";
 import { AuthError, requireRole } from "@/server/auth";
 import { leadWhere } from "@/server/admin-data";
 import { getPrisma } from "@/server/db";
-import { leadFilterSchema } from "@/server/schemas";
+import { leadFilterSchema, recordIdSchema } from "@/server/schemas";
 
 export const dynamic = "force-dynamic";
 
@@ -31,42 +32,70 @@ export async function GET(request: Request) {
     q: params.q || undefined,
   });
   if (!filter.success) return json({ error: "VALIDATION_ERROR" }, 400);
+  const id = params.id ? recordIdSchema.safeParse(params.id) : null;
+  if (id && !id.success) return json({ error: "VALIDATION_ERROR" }, 400);
 
   try {
     const leads = await getPrisma().lead.findMany({
-      where: leadWhere(filter.data),
+      where: id?.success ? { id: id.data } : leadWhere(filter.data),
       orderBy: { createdAt: "desc" },
       take: MAX_ROWS,
     });
 
     const csv = toCsv(
-      ["Date", "Type", "Statut", "Nom", "Email", "Entreprise", "Téléphone", "Message", "Notes internes", "Consentement"],
-      leads.map((lead) => [
-        lead.createdAt,
-        TYPE_LABELS[lead.type],
-        STATUS_LABELS[lead.status],
-        lead.name,
-        lead.email,
-        lead.company,
-        lead.phone,
-        lead.message,
-        lead.internalNotes,
-        lead.consentAt,
-      ]),
+      [
+        "Date",
+        "Type",
+        "Statut",
+        "Nom",
+        "Email",
+        "Entreprise",
+        "Téléphone",
+        "Message",
+        "Notes internes",
+        "Consentement",
+        "Page source",
+        "Bouton",
+        "Langue",
+        "ROI collaborateurs",
+        "ROI heures manuelles / semaine",
+        "ROI heures économisées / an",
+      ],
+      leads.map((lead) => {
+        const roi = parseRoiSnapshot(lead.roiSnapshot);
+        return [
+          lead.createdAt,
+          TYPE_LABELS[lead.type],
+          STATUS_LABELS[lead.status],
+          lead.name,
+          lead.email,
+          lead.company,
+          lead.phone,
+          lead.message,
+          lead.internalNotes,
+          lead.consentAt,
+          lead.sourcePath,
+          lead.sourceCta,
+          lead.locale,
+          roi?.collaborators,
+          roi?.hoursPerWeek,
+          roi?.annualHoursSaved,
+        ];
+      }),
     );
 
     await logAudit({
       actorId: session.id,
       action: "lead.export",
       entityType: "lead",
-      metadata: { count: leads.length, ...filter.data },
+      metadata: { count: leads.length, ...filter.data, ...(id?.success ? { leadId: id.data } : {}) },
     });
 
     const stamp = new Date().toISOString().slice(0, 10);
     return new Response(csv, {
       headers: {
         "Content-Type": "text/csv; charset=utf-8",
-        "Content-Disposition": `attachment; filename="kortex-leads-${stamp}.csv"`,
+        "Content-Disposition": `attachment; filename="kortex-${id?.success ? "lead" : "leads"}-${stamp}.csv"`,
         "Cache-Control": "no-store",
         "X-Content-Type-Options": "nosniff",
       },

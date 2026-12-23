@@ -3,7 +3,7 @@
 Source : `docs/KORTEX_PHASE2_AGENT_PLAYBOOK.md`, confrontée à l'état réel du dépôt au 2026-12-23 (commit `ac6f4f4`).
 Documents de référence existants : `docs/specs.md`, `docs/architecture.md`, `docs/testing.md`.
 
-Statut : **Phase 2 validée et commitée (`d2a31a5`). Phase 3 : Lot 3A livré (i18n FR/EN, pages Cas clients et Tarification, compteur de vues), en attente de validation ; Lots 3B et 3C non démarrés.** Spec Phase 3 : section 8. Écarts Phase 2 : sections 4.6 à 4.8.
+Statut : **Phase 2 validée et commitée (`d2a31a5`). Phase 3 : Lot 3A validé (i18n FR/EN, pages Cas clients et Tarification, compteur de vues) ; Lot 3B livré (retours clients en base, fiche lead), en attente de validation ; Lot 3C non démarré. Lots 3A et 3B non commités.** Spec Phase 3 : section 8. Écarts Phase 2 : sections 4.6 à 4.8.
 
 ---
 
@@ -274,3 +274,25 @@ Mode clair / blanc dominant, micro-grille `page-dots`, `paper-grid`, accents `#7
 - **Open Graph** : l'image n'est plus héritée de `app/opengraph-image.tsx` dès qu'une page `[lang]` définit `openGraph` ; elle est déclarée explicitement (`ogImage`).
 - **Avertissement de build** : « metadataBase property in metadata export is not set », émis au pré-rendu alors que les trois layouts racines définissent `metadataBase`. Les URL générées sont correctes (même valeur que `siteUrl`). À surveiller, sans impact constaté.
 - **Satisfaction** : la citation éditable de la landing est affichée à 96 % (valeur fixe), les exemples à 90-94 %, tous badgés « Exemple » sauf la citation. À remplacer par les vrais retours du Lot 3B.
+
+### 8.8 Lot 3B — périmètre (validé le 2026-12-23)
+1. **Retours clients en base** : modèle `Testimonial` (auteur, rôle, entreprise, citation, satisfaction 0-100, catégorie `ProjectCategory`, statut `DRAFT` | `PUBLISHED`, ordre, `publishedAt`, `translations.en` : citation, rôle, entreprise ; champ vide = repli sur le français). CRUD admin `/admin/testimonials` (liste ordonnée, création, édition, publication, déplacement, suppression), même RBAC que les projets (EDITOR minimum, VIEWER en lecture), audit `testimonial.*`, revalidation des pages publiques (tag `testimonials`).
+2. **Affichage public** : la citation de la landing devient une rotation côté client des retours publiés (pause au survol, au focus, onglet masqué, bouton Pause / Lecture et points de navigation ; aucune rotation automatique si l'utilisateur demande moins d'animations ; `MotionConfig reducedMotion="user"` conservé). `/cas-clients` affiche uniquement les retours publiés ; les exemples badgés « Exemple » sont supprimés. Repli : sans retour publié, la citation `SiteContent.quote` de la langue est affichée seule ; base indisponible : contenus par défaut.
+3. **Reprise des données** : la migration copie la citation `SiteContent.quote` (fr-FR, et en-US comme traduction si présente) en un retour publié, pour que la landing ne change pas visuellement au déploiement.
+4. **Fiche lead** `/admin/leads/[id]` : identité, coordonnées, type, demande / message, snapshot ROI, origine (page source, bouton, langue), consentement, statut et notes internes (même action que la liste), historique issu du journal d'audit, export CSV de la fiche. Liste : lien vers la fiche. Export CSV global conservé, enrichi des nouvelles colonnes.
+5. **Origine et snapshot ROI** dans `POST /api/leads` (facultatifs) : `sourcePath` (une des 6 URL publiques canoniques), `sourceCta` (`^[a-z0-9:-]{1,40}$`), `locale` (`fr` | `en`), `roi` (`collaborators`, `hoursPerWeek`). Le serveur borne les valeurs à la `RoiConfig` courante et recalcule lui-même les heures économisées (aucune valeur calculée n'est acceptée du client). La modale indique l'estimation jointe et permet de la retirer avant envoi. Webhook `lead.created` enrichi des mêmes champs.
+
+### 8.9 Lot 3B — liste blanche / liste noire
+- Création : `src/app/admin/(panel)/testimonials/{page,new/page,[id]/page,[id]/not-found}.tsx`, `src/app/admin/(panel)/leads/[id]/{page,not-found}.tsx`, `src/components/admin/{TestimonialForm,RecordRowActions,TestimonialRowActions,LeadStatusForm}.tsx`, `src/components/landing/QuoteRotator.tsx`, `src/server/actions/testimonials.ts`, migration `prisma/migrations/<timestamp>_phase3_testimonials_leads/`, tests associés.
+- Modification : `prisma/schema.prisma`, `prisma/seed.ts`, `src/lib/{testimonials,content,rbac}.ts`, `src/server/{landing,schemas,admin-data,audit,revalidate,webhook}.ts`, `src/server/actions/leads.ts`, `src/app/api/leads/route.ts`, `src/app/api/admin/leads/export/route.ts`, `src/app/[lang]/{page,cas-clients/page}.tsx`, `src/components/landing/{Quote,DiagnosticModal,LeadModalProvider,RoiSimulator}.tsx`, `src/components/cases/CaseStudiesExplorer.tsx`, `src/components/admin/{AdminShell,AdminIcons,LeadItem,ProjectRowActions,ContentEditor,labels}.tsx|ts`, `src/app/admin/(panel)/leads/page.tsx`, `tests/integration/fixtures.ts`.
+- Liste noire : identique à 8.5 ; en plus, aucun faux avis publié par défaut (aucun exemple n'est créé en base) et aucune donnée de simulateur collectée sans envoi volontaire du formulaire.
+
+### 8.10 Lot 3B — écarts constatés pendant la réalisation
+- **Fichier hors liste blanche** : `src/lib/roi.ts` (`buildRoiSnapshot`, `parseRoiSnapshot`), pour que le recalcul serveur réutilise exactement la formule du simulateur. `ProjectRowActions` devient une fine enveloppe de `RecordRowActions` (rendu identique).
+- **Migration** : renommée `20261223130000_phase3_testimonials_leads` pour être ordonnée après `20261223124516_phase3_i18n_views` (l'horodatage initial la plaçait avant). Historique `_prisma_migrations` mis à jour dans `public` et `kortex_test` ; rejeu complet vérifié sur un schéma vide. Sur une base vierge, la reprise ne crée aucun retour (pas de `SiteContent`) : c'est le seed qui crée le retour `landing-quote` (FR + EN).
+- **Traduction de la citation reprise** : la base de dev n'avait pas de `SiteContent.quote` en `en-US`, donc le retour migré n'a pas de traduction. Tant que `translations.en` est vide, le retour `landing-quote` reprend la citation anglaise du contenu (`withQuoteTranslation`) au lieu d'afficher le français sur `/en`.
+- **Citation de secours** : la section « Citation » de `/admin/content` est renommée « Citation de secours » ; elle n'est affichée que si aucun retour n'est publié.
+- **Bouton source** : `sourceCta` n'est renseigné que lorsque l'ouverture de la modale transmet une `source` (aujourd'hui les CTA de la page Tarification, `pricing:*`). Les autres CTA envoient la page source sans bouton.
+- **Snapshot ROI** : joint uniquement si le visiteur a bougé un curseur du simulateur avant d'ouvrir la modale ; les valeurs par défaut ne sont jamais envoyées.
+- **Avertissement `metadataBase`** : toujours présent au build (voir 8.7), sans impact constaté.
+

@@ -2,7 +2,6 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useMemo, useState } from "react";
-import { Sticker } from "@/components/landing/Decor";
 import { ProjectFilters } from "@/components/landing/ProjectFilters";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { Locale } from "@/i18n/config";
@@ -10,7 +9,7 @@ import { useLocale } from "@/i18n/LocaleProvider";
 import type { LandingProject } from "@/lib/content";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP } from "@/lib/motion";
 import { filterProjects, type ProjectFilter } from "@/lib/project-filters";
-import { averageSatisfaction, type Testimonial } from "@/lib/testimonials";
+import { averageSatisfaction, initials, type Testimonial } from "@/lib/testimonials";
 
 const COPY = {
   fr: {
@@ -24,9 +23,7 @@ const COPY = {
     projectsTitle: "Projets livrés",
     satisfaction: "Satisfaction",
     average: "Satisfaction moyenne",
-    example: "Exemple",
     emptyTestimonials: "Aucun retour client dans cette catégorie pour le moment.",
-    exampleNote: "Les retours marqués « Exemple » sont illustratifs, en attendant la publication de nouveaux témoignages.",
   },
   en: {
     filtersLabel: "Filter client feedback and projects",
@@ -39,9 +36,7 @@ const COPY = {
     projectsTitle: "Delivered projects",
     satisfaction: "Satisfaction",
     average: "Average satisfaction",
-    example: "Example",
     emptyTestimonials: "No client feedback in this category yet.",
-    exampleNote: "Feedback marked “Example” is illustrative, until new testimonials are published.",
   },
 } satisfies Record<
   Locale,
@@ -52,22 +47,11 @@ const COPY = {
     projectsTitle: string;
     satisfaction: string;
     average: string;
-    example: string;
     emptyTestimonials: string;
-    exampleNote: string;
   }
 >;
 
 const ACCENTS = ["var(--color-odoo)", "var(--color-blue)", "var(--color-emerald)"];
-
-function initials(name: string): string {
-  return name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase() ?? "")
-    .join("");
-}
 
 export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: Testimonial[]; projects: LandingProject[] }) {
   const locale = useLocale();
@@ -76,7 +60,6 @@ export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: 
 
   const visibleTestimonials = useMemo(() => filterProjects(testimonials, filter), [testimonials, filter]);
   const average = averageSatisfaction(visibleTestimonials);
-  const hasExamples = testimonials.some((item) => item.isExample);
 
   return (
     <section className="px-4 pb-20">
@@ -140,11 +123,6 @@ export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: 
                 exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2, ease: AE_SNAP } }}
                 className="relative flex flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)]"
               >
-                {item.isExample ? (
-                  <Sticker tone="white" rotate={index % 2 === 0 ? "rotate-3" : "-rotate-3"} className="absolute -right-2 -top-3">
-                    {t.example}
-                  </Sticker>
-                ) : null}
                 <figure className="flex flex-1 flex-col">
                   <blockquote className="flex-1 font-[family-name:var(--font-hand)] text-2xl font-semibold leading-snug text-[var(--color-text)]">
                     {item.quote}
@@ -199,7 +177,6 @@ export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: 
             {t.emptyTestimonials}
           </p>
         ) : null}
-        {hasExamples ? <p className="mt-4 text-xs text-[var(--color-text-muted)]">{t.exampleNote}</p> : null}
 
         <MotionReveal className="mt-16">
           <MotionItem variant="fade">

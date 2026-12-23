@@ -32,7 +32,7 @@ export default async function LoginPage({
     <div className="page-dots">
       <main className="mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-4 py-10 sm:px-8 lg:grid-cols-2 lg:gap-16">
         <MotionReveal variant="left" className="flex flex-col">
-          <Logo imgClassName="h-16 sm:h-20" priority className="self-start" />
+          <Logo imgClassName="h-9 sm:h-11" priority className="self-start" />
           <p className="mt-8 -rotate-2 self-start font-[family-name:var(--font-hand)] text-2xl font-semibold text-[var(--color-blue)]">
             réservé à l&apos;équipe
           </p>

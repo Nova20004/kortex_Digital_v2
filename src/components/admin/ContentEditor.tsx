@@ -19,8 +19,8 @@ const sectionMeta: Record<string, { title: string; description: string; item?: s
   services: { title: "Services", description: "Titre et 4 cartes du bento Services.", item: "Carte" },
   methodology: { title: "Méthode", description: "Titre et 4 étapes de la méthodologie.", item: "Étape" },
   quote: {
-    title: "Citation",
-    description: "Citation flottante, auteur et fonction.",
+    title: "Citation de secours",
+    description: "Affichée seulement si aucun retour client n'est publié (voir Retours clients).",
   },
   principles: { title: "Principes", description: "Preuves et principes (3 éléments).", item: "Principe" },
   footer: { title: "Pied de page", description: "Accroche et mention légale." },

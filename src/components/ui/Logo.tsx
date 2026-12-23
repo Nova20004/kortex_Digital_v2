@@ -12,7 +12,7 @@ interface LogoProps {
 
 export function Logo({
   className = "",
-  imgClassName = "h-16 sm:h-20",
+  imgClassName = "h-9 sm:h-11",
   priority = false,
 }: LogoProps) {
   return (
@@ -20,8 +20,8 @@ export function Logo({
       <Image
         src="/images/logo.png"
         alt="Kortex Digital"
-        width={620}
-        height={340}
+        width={1046}
+        height={404}
         priority={priority}
         className={`w-auto max-w-none object-contain ${imgClassName}`}
       />

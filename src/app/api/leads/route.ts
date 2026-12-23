@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { after, type NextRequest } from "next/server";
+import { Prisma } from "@/generated/prisma/client";
+import { buildRoiSnapshot } from "@/lib/roi";
 import { getPrisma } from "@/server/db";
+import { toRoiSettings } from "@/server/landing";
 import { getClientIp, rateLimit } from "@/server/rate-limit";
 import { type ApiError, leadCreateSchema, validationError } from "@/server/schemas";
 import { dispatchLeadWebhook } from "@/server/webhook";
@@ -64,7 +67,11 @@ export async function POST(request: NextRequest) {
   const data = parsed.data;
 
   try {
-    const lead = await getPrisma().lead.create({
+    const prisma = getPrisma();
+    const roiSnapshot = data.roi
+      ? buildRoiSnapshot(data.roi, toRoiSettings(await prisma.roiConfig.findUnique({ where: { id: "default" } })))
+      : null;
+    const lead = await prisma.lead.create({
       data: {
         name: data.name,
         email: data.email,
@@ -73,6 +80,10 @@ export async function POST(request: NextRequest) {
         message: data.message ?? null,
         type: data.type,
         consentAt: new Date(),
+        sourcePath: data.sourcePath ?? null,
+        sourceCta: data.sourceCta ?? null,
+        locale: data.locale ?? null,
+        roiSnapshot: roiSnapshot ? (roiSnapshot as Prisma.InputJsonValue) : Prisma.DbNull,
       },
     });
 

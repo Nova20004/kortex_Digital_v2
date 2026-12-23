@@ -1,6 +1,6 @@
 import { revalidatePath, updateTag } from "next/cache";
 
-export type LandingTag = "site-content" | "roi-config" | "projects";
+export type LandingTag = "site-content" | "roi-config" | "projects" | "testimonials";
 
 /**
  * À appeler depuis une Server Action : toutes les pages publiques (FR et EN : accueil, cas clients, tarification)

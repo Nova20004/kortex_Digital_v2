@@ -2,10 +2,10 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
-import { type LeadIntent, useLeadModal } from "@/components/landing/LeadModalProvider";
-import type { Locale } from "@/i18n/config";
-import { useLocale } from "@/i18n/LocaleProvider";
-import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, modalBackdrop, modalPanel } from "@/lib/motion";
+import { type LeadIntent, type RoiInput, useLeadModal } from "@/components/landing/LeadModalProvider";
+import { localePath, type Locale } from "@/i18n/config";
+import { useCurrentPage, useLocale } from "@/i18n/LocaleProvider";
+import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, formatNumber, modalBackdrop, modalPanel } from "@/lib/motion";
 
 type Submission = { status: "idle" | "sent"; email: string };
 
@@ -14,6 +14,7 @@ type FieldName = TextField | "consent";
 type Draft = Partial<Record<TextField, string>> & { consent?: boolean };
 type FormErrors = { fields: Partial<Record<FieldName, string>>; global?: string };
 type DeliveryResult = { ok: true } | { ok: false; errors: FormErrors };
+type LeadContext = { sourcePath: string; sourceCta?: string; locale: Locale; roi: RoiInput | null };
 
 const idle: Submission = { status: "idle", email: "" };
 const noErrors: FormErrors = { fields: {} };
@@ -45,6 +46,8 @@ type ModalCopy = {
   messageLabel: string;
   consentText: string;
   submit: string;
+  roiAttached: (collaborators: string, hours: string) => string;
+  roiRemove: string;
 };
 
 const COPY = {
@@ -85,6 +88,9 @@ const COPY = {
     messageLabel: "Message",
     consentText: "J'accepte que Kortex Digital traite ces informations pour répondre à ma demande.",
     submit: "Envoyer la demande",
+    roiAttached: (collaborators: string, hours: string) =>
+      `Votre estimation du simulateur sera jointe : ${collaborators} collaborateurs, ${hours} h manuelles par semaine.`,
+    roiRemove: "Retirer",
   },
   en: {
     fieldMessages: {
@@ -123,6 +129,9 @@ const COPY = {
     messageLabel: "Message",
     consentText: "I agree that Kortex Digital may process this information to respond to my request.",
     submit: "Send request",
+    roiAttached: (collaborators: string, hours: string) =>
+      `Your simulator estimate will be attached: ${collaborators} employees, ${hours} manual hours per week.`,
+    roiRemove: "Remove",
   },
 } satisfies Record<Locale, ModalCopy>;
 
@@ -138,7 +147,13 @@ function readDraft(formData: FormData): Draft {
   };
 }
 
-async function deliverLead(intent: LeadIntent, draft: Draft, website: string, t: ModalCopy): Promise<DeliveryResult> {
+async function deliverLead(
+  intent: LeadIntent,
+  draft: Draft,
+  website: string,
+  context: LeadContext,
+  t: ModalCopy,
+): Promise<DeliveryResult> {
   try {
     const response = await fetch("/api/leads", {
       method: "POST",
@@ -152,6 +167,10 @@ async function deliverLead(intent: LeadIntent, draft: Draft, website: string, t:
         type: intent,
         consent: draft.consent === true,
         website,
+        sourcePath: context.sourcePath,
+        sourceCta: context.sourceCta,
+        locale: context.locale,
+        roi: context.roi ?? undefined,
       }),
     });
 
@@ -176,8 +195,11 @@ async function deliverLead(intent: LeadIntent, draft: Draft, website: string, t:
 }
 
 export function DiagnosticModal() {
-  const { open, intent, prefillMessage, requestId, closeModal } = useLeadModal();
+  const { open, intent, prefillMessage, source, requestId, roi, closeModal } = useLeadModal();
   const locale = useLocale();
+  const page = useCurrentPage();
+  const [roiRemovedFor, setRoiRemovedFor] = useState<number | null>(null);
+  const attachedRoi = roi && roiRemovedFor !== requestId ? roi : null;
   const t = COPY[locale];
   const titleId = useId();
   const errorSummaryId = useId();
@@ -228,7 +250,18 @@ export function DiagnosticModal() {
     setErrors(noErrors);
     setOptimistic(next);
 
-    const result = await deliverLead(intent, values, String(formData.get("website") ?? ""), t);
+    const result = await deliverLead(
+      intent,
+      values,
+      String(formData.get("website") ?? ""),
+      {
+        sourcePath: localePath(locale, page),
+        sourceCta: source && /^[a-z0-9:-]{1,40}$/.test(source) ? source : undefined,
+        locale,
+        roi: attachedRoi,
+      },
+      t,
+    );
     startTransition(() => {
       if (result.ok) {
         setSubmission(next);
@@ -485,6 +518,23 @@ export function DiagnosticModal() {
                 />
                 <FieldError id="message-error" message={errors.fields.message} />
               </div>
+              {attachedRoi ? (
+                <div className="flex items-start justify-between gap-3 rounded-2xl border border-dashed border-[var(--color-emerald)]/50 bg-emerald-50/60 px-3 py-2 text-xs text-[var(--color-text)]">
+                  <p>
+                    {t.roiAttached(
+                      formatNumber(attachedRoi.collaborators, 0, locale),
+                      formatNumber(attachedRoi.hoursPerWeek, 0, locale),
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setRoiRemovedFor(requestId)}
+                    className="shrink-0 font-semibold text-[var(--color-odoo)] underline-offset-2 hover:underline"
+                  >
+                    {t.roiRemove}
+                  </button>
+                </div>
+              ) : null}
               <div>
                 <label className="flex items-start gap-2 text-xs text-[var(--color-text-muted)]">
                   <input

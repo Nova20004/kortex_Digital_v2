@@ -52,6 +52,7 @@ export async function updateLeadAction(_previous: ActionState, formData: FormDat
   }
 
   revalidatePath("/admin/leads");
+  revalidatePath(`/admin/leads/${id.data}`);
   revalidatePath("/admin");
   return { status: "success", message: "Lead mis à jour." };
 }

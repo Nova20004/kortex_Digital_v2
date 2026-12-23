@@ -74,7 +74,7 @@ export default async function HomePage({ params }: PageProps<"/[lang]">) {
       <Projects projects={data.projects} locale={locale} />
       <ProductivityBento locale={locale} />
       <Faq />
-      <Quote data={data.content.quote} projects={data.projects} locale={locale} />
+      <Quote testimonials={data.testimonials} projects={data.projects} locale={locale} />
       <Principles data={data.content.principles} />
       <FinalCta locale={locale} />
     </PublicShell>

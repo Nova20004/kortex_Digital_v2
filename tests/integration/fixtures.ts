@@ -17,6 +17,7 @@ export async function resetDatabase() {
     prisma.analyticsEvent.deleteMany(),
     prisma.lead.deleteMany(),
     prisma.project.deleteMany(),
+    prisma.testimonial.deleteMany(),
     prisma.webhookConfig.deleteMany(),
     prisma.siteContent.deleteMany(),
     prisma.roiConfig.deleteMany(),

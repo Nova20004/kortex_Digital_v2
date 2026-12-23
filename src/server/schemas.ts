@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { LandingContent, ProjectMetric, RoiSettings } from "@/lib/content";
-import { contentLocales } from "@/i18n/config";
+import { contentLocales, locales, publicUrls } from "@/i18n/config";
 import { siteLocale } from "@/lib/site";
 
 z.config(z.locales.fr());
@@ -44,6 +44,23 @@ export const leadCreateSchema = z.strictObject({
   type: leadTypeSchema,
   consent: z.literal(true, { error: "Le consentement est obligatoire" }),
   website: z.string().max(0, "Champ invalide").optional(),
+  sourcePath: z
+    .string()
+    .max(200)
+    .refine((value) => publicUrls.includes(value), { error: "Page source inconnue" })
+    .optional(),
+  sourceCta: z
+    .string()
+    .regex(/^[a-z0-9:-]{1,40}$/, "Identifiant de bouton invalide")
+    .optional(),
+  locale: z.enum(locales).optional(),
+  /** Saisie du simulateur uniquement : le résultat est recalculé côté serveur avec la RoiConfig courante. */
+  roi: z
+    .strictObject({
+      collaborators: z.number().int().min(0).max(100_000),
+      hoursPerWeek: z.number().min(0).max(168),
+    })
+    .optional(),
 });
 
 export const leadUpdateSchema = z
@@ -97,6 +114,34 @@ export const projectUpsertSchema = z.strictObject({
   sortOrder: z.coerce.number().int().min(0).max(10000),
   translations: z.lazy(() => projectTranslationsSchema).optional(),
 });
+
+
+// ---------------------------------------------------------------------------
+// Retours clients
+// ---------------------------------------------------------------------------
+
+export const testimonialUpsertSchema = z.strictObject({
+  author: text(2, 120),
+  role: optionalText(120),
+  company: text(1, 160),
+  quote: text(10, 600),
+  satisfaction: z.coerce.number().int().min(0).max(100),
+  category: projectCategorySchema,
+  status: projectStatusSchema,
+  sortOrder: z.coerce.number().int().min(0).max(10000),
+  translations: z
+    .strictObject({
+      en: z
+        .strictObject({
+          quote: optionalText(600),
+          role: optionalText(120),
+          company: optionalText(160),
+        })
+        .optional(),
+    })
+    .optional(),
+});
+export type TestimonialUpsertInput = z.infer<typeof testimonialUpsertSchema>;
 
 /** Version anglaise optionnelle d'un projet : chaque champ vide retombe sur le français. */
 export const projectTranslationsSchema = z.strictObject({

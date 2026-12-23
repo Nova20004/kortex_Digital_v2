@@ -1,7 +1,16 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/server/db";
 
-export type AuditEntity = "auth" | "lead" | "project" | "siteContent" | "roiConfig" | "site" | "webhook" | "user";
+export type AuditEntity =
+  | "auth"
+  | "lead"
+  | "project"
+  | "testimonial"
+  | "siteContent"
+  | "roiConfig"
+  | "site"
+  | "webhook"
+  | "user";
 
 export type AuditAction =
   | "auth.login"
@@ -15,6 +24,12 @@ export type AuditAction =
   | "project.publish"
   | "project.unpublish"
   | "project.reorder"
+  | "testimonial.create"
+  | "testimonial.update"
+  | "testimonial.delete"
+  | "testimonial.publish"
+  | "testimonial.unpublish"
+  | "testimonial.reorder"
   | "siteContent.update"
   | "roiConfig.update"
   | "site.revalidate"

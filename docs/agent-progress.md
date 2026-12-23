@@ -2,7 +2,7 @@
 
 Spec opérationnelle : `docs/agent-spec.md` (Phase 3 : section 8).
 
-Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : Lot 3A livré, non commité, en attente de validation (voir la fin du journal).
+Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : Lot 3A validé ; Lot 3B livré, en attente de validation (voir la fin du journal). Lots 3A et 3B non commités.
 
 ---
 
@@ -264,8 +264,7 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 - Défauts trouvés et corrigés : `og:image` perdu sur les pages `[lang]` ; Navbar trop chargée à 1024 px (« Cas clients » sur deux lignes, CTA coupé).
 
 ### En cours / Prochaine étape exacte
-- Lot 3A en attente de validation. Rien n'a été commité pour la Phase 3.
-- Ensuite, sur feu vert : Lot 3B (modèle et CRUD des retours clients, rotation de la citation de la landing ; fiche détaillée des leads, snapshot ROI, notes, export CSV).
+- Lot 3A validé par l'utilisateur ; Lot 3B démarré (voir ci-dessous).
 
 ### Décisions & écarts
 - Décisions D4 à D7 (`docs/agent-spec.md` 8.2) ; écarts du lot en 8.7.
@@ -280,4 +279,54 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 | `pnpm typecheck` | OK |
 | `pnpm build` | OK — `/[lang]` : `/fr`, `/en`, `/fr/cas-clients`, `/en/cas-clients`, `/fr/tarification`, `/en/tarification` en SSG (ISR 1 h) ; admin et API dynamiques ; Proxy actif ; 1 avertissement `metadataBase` (8.7) |
 | `pnpm test` | OK — 13 fichiers, 97 tests (53 unitaires, 44 intégration) |
+
+---
+
+## Phase 3 — Lot 3B — Retours clients en base, fiche lead détaillée (2026-12-23)
+
+### Fait
+**Base de données**
+- Modèle `Testimonial` : auteur, rôle, entreprise, citation, satisfaction (0-100), catégorie (`ProjectCategory`), `translations.en` (citation, rôle, entreprise ; champ vide = repli sur le français), statut `DRAFT` / `PUBLISHED`, ordre, `publishedAt`, index `[status, sortOrder]`.
+- `Lead` : `sourcePath`, `sourceCta`, `locale`, `roiSnapshot` (JSON), tous facultatifs.
+- Migration `20261223130000_phase3_testimonials_leads` (additive) : reprend la citation `SiteContent.quote` (fr-FR, en-US en traduction si présente) en un retour publié `landing-quote` à 96 %, pour que la landing ne change pas au déploiement. `prisma/seed.ts` crée le même retour (FR + EN) si la table est vide.
+
+**Admin**
+- `/admin/testimonials` (entrée « Retours clients ») : tableau ordonné (auteur, rôle et entreprise, extrait, catégorie, satisfaction, statut, marqueur EN), nombre de retours publiés et satisfaction moyenne ; création, édition (bloc « Version anglaise (EN) »), publication / dépublication, montée / descente, suppression confirmée. RBAC identique aux projets (EDITOR minimum, VIEWER en lecture seule), audit `testimonial.*`, revalidation des pages publiques (tag `testimonials`).
+- `RecordRowActions` : actions de ligne génériques, partagées par projets et retours clients.
+- Fiche lead `/admin/leads/[id]` : identité et coordonnées (liens mail / téléphone), demande et message, estimation du simulateur (3 tuiles manuscrites + formule figée), origine (page source, bouton, langue, consentement), suivi (statut et notes internes, formulaire `LeadStatusForm` partagé avec la liste), historique issu du journal d'audit, « Exporter la fiche (CSV) ». La liste affiche la page source, un repère « ROI joint » et un lien vers la fiche.
+- Export CSV : paramètre `id` pour une seule fiche ; 6 colonnes ajoutées (page source, bouton, langue, ROI collaborateurs, heures manuelles / semaine, heures économisées / an) ; export global et filtres conservés.
+
+**Public**
+- `QuoteRotator` (landing, section citation existante, aucune section ajoutée) : retours publiés empilés dans une même cellule de grille (pas de saut de hauteur), rotation toutes les 8 s, pause au survol, au focus et quand l'onglet est masqué, bouton Pause / Lecture et points de navigation. Aucune rotation automatique si l'utilisateur demande moins d'animations (lu sans écart d'hydratation) ; `MotionConfig reducedMotion="user"` conservé. Carrousel annoncé (`aria-roledescription`), `aria-live` coupé pendant la rotation automatique, diapositives inactives `inert`. Aucun emoji.
+- `/cas-clients` et `/en/case-studies` : uniquement les retours publiés ; les exemples badgés « Exemple » sont supprimés. Replis : aucun retour publié, la citation de secours `SiteContent.quote` ; base injoignable, la citation par défaut.
+- `POST /api/leads` : champs facultatifs `sourcePath` (une des 6 URL publiques), `sourceCta`, `locale`, `roi` (`collaborators`, `hoursPerWeek`). Le serveur borne les valeurs à la `RoiConfig` et recalcule lui-même le snapshot. Webhook `lead.created` enrichi des mêmes champs.
+- Modale : envoie la page courante, la langue et, si le visiteur a réglé le simulateur, son estimation ; mention « Votre estimation du simulateur sera jointe » avec bouton « Retirer ».
+
+**Tests** : `tests/unit/testimonials.test.ts` (localisation, repli EN de la citation reprise, rotation, initiales, snapshot ROI), `tests/integration/testimonials.test.ts` (brouillon puis publication avec repli, EN, validation, VIEWER refusé, ordre et suppression), `tests/integration/leads.test.ts` (origine + snapshot recalculé et borné, champs facultatifs, 4 rejets 400, payload webhook, historique de la fiche, export d'une fiche), `tests/unit/rbac.test.ts` (`testimonials.write`).
+
+**Documentation** : `docs/agent-spec.md` (statut, 8.8 périmètre, 8.9 listes, 8.10 écarts).
+
+### Vérifications effectuées (serveur de production local, port 3100, compte EDITOR et lead de test en `.invalid`)
+- Création d'un retour publié via le formulaire : redirection vers sa fiche, présence dans la liste, rotation à 2 retours sur `/` (avance automatique constatée, points et bouton Pause), citation anglaise sur `/en`.
+- `/cas-clients` : 200, aucune occurrence de « Exemple ».
+- Fiche lead : identité, demande, estimation 12 × 6 h × 47 semaines × 60 % = 2 030 h / an, origine `/tarification` + formule PME, historique.
+- Modale : sans réglage du simulateur, aucune estimation jointe ; après réglage, mention « 12 collaborateurs, 8 h manuelles par semaine » ; « Retirer » la fait disparaître.
+- Base remise dans son état initial : retour, lead, compte et audits de test supprimés ; seul `landing-quote` subsiste.
+
+### En cours / Prochaine étape exacte
+- Lot 3B en attente de validation. Lots 3A et 3B non commités.
+- Ensuite, sur feu vert : Lot 3C.
+
+### Décisions & écarts
+- Détail dans `docs/agent-spec.md` 8.10 : `src/lib/roi.ts` hors liste blanche, migration renommée pour respecter l'ordre après le Lot 3A, repli EN de la citation reprise, « Citation de secours » dans `/admin/content`, bouton source renseigné seulement pour les CTA qui transmettent une `source`.
+- Aucun retour fictif en base : tant que le client n'a pas saisi de vrais retours, la landing et `/cas-clients` affichent la seule citation reprise.
+
+### Résultat des commandes
+| Commande | Résultat |
+| --- | --- |
+| `prisma migrate status` + `migrate diff --from-config-datasource --exit-code` | OK, 4 migrations appliquées, aucune différence ; rejeu complet OK sur schéma vide |
+| `pnpm lint` | OK, 0 avertissement |
+| `pnpm typecheck` | OK |
+| `pnpm build` | OK — 23 pages ; nouvelles routes dynamiques `/admin/testimonials`, `/admin/testimonials/new`, `/admin/testimonials/[id]`, `/admin/leads/[id]` ; pages `[lang]` en SSG (ISR 1 h) ; 1 avertissement `metadataBase` (8.7) |
+| `pnpm test` | OK — 15 fichiers, 113 tests (59 unitaires, 54 intégration) |
 

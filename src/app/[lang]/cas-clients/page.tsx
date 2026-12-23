@@ -6,7 +6,7 @@ import { FinalCta } from "@/components/landing/FinalCta";
 import { AnimatedCounter, MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import { isLocale, localeMeta, localePath, pageAlternates, type Locale } from "@/i18n/config";
 import { ogImage, siteName } from "@/lib/site";
-import { averageSatisfaction, getTestimonials } from "@/lib/testimonials";
+import { averageSatisfaction } from "@/lib/testimonials";
 import { getLandingData } from "@/server/landing";
 
 export const revalidate = 3600;
@@ -77,7 +77,7 @@ export default async function CaseStudiesPage({ params }: PageProps<"/[lang]/cas
   const locale = toLocale((await params).lang);
   const t = COPY[locale];
   const data = await getLandingData(locale);
-  const testimonials = getTestimonials(locale, data.content.quote);
+  const testimonials = data.testimonials;
   const percent = locale === "fr" ? "\u00a0%" : "%";
 
   const stats = [

@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { localeMeta, parsePublicPath, publicPages, type Locale, type PublicPage } from "@/i18n/config";
 import { defaultRoi, getDefaultContent, parseMetrics, type LandingContent, type RoiSettings } from "@/lib/content";
+import { parseRoiSnapshot, type RoiSnapshot } from "@/lib/roi";
 import { redact } from "@/server/audit";
 import { getPrisma } from "@/server/db";
 import { type LeadFilterInput, type SiteContentKey, siteContentKeys } from "@/server/schemas";
@@ -131,6 +132,132 @@ export async function listLeads(filter: LeadFilterInput) {
   const byStatus = { NEW: 0, CONTACTED: 0, QUALIFIED: 0, ARCHIVED: 0 };
   for (const row of counts) byStatus[row.status] = row._count._all;
   return { items, total, byStatus, pageCount: Math.max(1, Math.ceil(total / filter.pageSize)) };
+}
+
+export type LeadDetail = {
+  id: string;
+  name: string;
+  email: string;
+  company: string;
+  phone: string | null;
+  message: string | null;
+  type: "DIAGNOSTIC" | "AUDIT";
+  status: "NEW" | "CONTACTED" | "QUALIFIED" | "ARCHIVED";
+  internalNotes: string;
+  consentAt: Date;
+  createdAt: Date;
+  updatedAt: Date;
+  sourcePath: string | null;
+  sourceCta: string | null;
+  locale: string | null;
+  roiSnapshot: RoiSnapshot | null;
+  history: { id: string; action: string; actor: string | null; createdAt: Date; details: Record<string, string> }[];
+};
+
+export async function getLeadDetail(id: string): Promise<LeadDetail | null> {
+  const prisma = getPrisma();
+  const lead = await prisma.lead.findUnique({ where: { id } });
+  if (!lead) return null;
+  const history = await prisma.auditLog.findMany({
+    where: { entityType: "lead", entityId: id },
+    orderBy: { createdAt: "desc" },
+    take: 20,
+    select: { id: true, action: true, metadata: true, createdAt: true, actor: { select: { name: true } } },
+  });
+  return {
+    id: lead.id,
+    name: lead.name,
+    email: lead.email,
+    company: lead.company,
+    phone: lead.phone,
+    message: lead.message,
+    type: lead.type,
+    status: lead.status,
+    internalNotes: lead.internalNotes ?? "",
+    consentAt: lead.consentAt,
+    createdAt: lead.createdAt,
+    updatedAt: lead.updatedAt,
+    sourcePath: lead.sourcePath,
+    sourceCta: lead.sourceCta,
+    locale: lead.locale,
+    roiSnapshot: parseRoiSnapshot(lead.roiSnapshot),
+    history: history.map((entry) => ({
+      id: entry.id,
+      action: entry.action,
+      actor: entry.actor?.name ?? null,
+      createdAt: entry.createdAt,
+      details: maskAuditMetadata(entry.metadata),
+    })),
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Retours clients
+// ---------------------------------------------------------------------------
+
+export async function listTestimonials() {
+  return getPrisma().testimonial.findMany({
+    orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+    select: {
+      id: true,
+      author: true,
+      role: true,
+      company: true,
+      quote: true,
+      satisfaction: true,
+      category: true,
+      status: true,
+      translations: true,
+      updatedAt: true,
+    },
+  });
+}
+
+export type TestimonialFormValues = {
+  id?: string;
+  author: string;
+  role: string;
+  company: string;
+  quote: string;
+  satisfaction: number;
+  category: "ODOO" | "N8N" | "AI";
+  status: "DRAFT" | "PUBLISHED";
+  sortOrder: number;
+  /** Version anglaise optionnelle : champs vides = repli sur le français. */
+  en: { quote: string; role: string; company: string };
+};
+
+function readRecord(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
+}
+
+export function hasEnglishTranslation(translations: unknown): boolean {
+  const en = readRecord(readRecord(translations).en);
+  return ["quote", "role", "company"].some((key) => typeof en[key] === "string" && en[key] !== "");
+}
+
+export async function getTestimonialForm(id: string): Promise<TestimonialFormValues | null> {
+  const testimonial = await getPrisma().testimonial.findUnique({ where: { id } });
+  if (!testimonial) return null;
+  const en = readRecord(readRecord(testimonial.translations).en);
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  return {
+    id: testimonial.id,
+    author: testimonial.author,
+    role: testimonial.role ?? "",
+    company: testimonial.company,
+    quote: testimonial.quote,
+    satisfaction: testimonial.satisfaction,
+    category: testimonial.category,
+    status: testimonial.status,
+    sortOrder: testimonial.sortOrder,
+    en: { quote: text(en.quote), role: text(en.role), company: text(en.company) },
+  };
+}
+
+export async function nextTestimonialSortOrder(): Promise<number> {
+  const last = await getPrisma().testimonial.findFirst({ orderBy: { sortOrder: "desc" }, select: { sortOrder: true } });
+  return (last?.sortOrder ?? 0) + 1;
 }
 
 // ---------------------------------------------------------------------------

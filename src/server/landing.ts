@@ -11,6 +11,7 @@ import {
   type RoiSettings,
 } from "@/lib/content";
 import { defaultProjectsEn, defaultProjectSlugsEn } from "@/lib/content-en";
+import { localizeTestimonial, quoteAsTestimonial, withQuoteTranslation } from "@/lib/testimonials";
 import { getPrisma } from "@/server/db";
 import { roiConfigSchema } from "@/server/schemas";
 
@@ -61,7 +62,7 @@ function asRecord(value: unknown): Record<string, unknown> {
 }
 
 /** Config ROI en base si cohérente (bornes et défauts), sinon valeurs par défaut. */
-function toRoiSettings(
+export function toRoiSettings(
   row: {
     coefficient: { toString(): string } | number;
     weeksPerYear: number;
@@ -119,10 +120,14 @@ async function readLandingData(locale: Locale): Promise<LandingData> {
   const defaultContent = getDefaultContent(locale);
   try {
     const prisma = getPrisma();
-    const [contents, roi, projects] = await Promise.all([
+    const [contents, roi, projects, testimonials] = await Promise.all([
       prisma.siteContent.findMany({ where: { locale: localeMeta[locale].contentLocale } }),
       prisma.roiConfig.findUnique({ where: { id: "default" } }),
       prisma.project.findMany({
+        where: { status: "PUBLISHED" },
+        orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
+      }),
+      prisma.testimonial.findMany({
         where: { status: "PUBLISHED" },
         orderBy: [{ sortOrder: "asc" }, { publishedAt: "desc" }],
       }),
@@ -152,6 +157,10 @@ async function readLandingData(locale: Locale): Promise<LandingData> {
       content,
       roi: toRoiSettings(roi),
       projects: mappedProjects,
+      testimonials:
+        testimonials.length > 0
+          ? testimonials.map((testimonial) => localizeTestimonial(withQuoteTranslation(testimonial, content.quote), locale))
+          : [quoteAsTestimonial(content.quote)],
     };
   } catch {
     console.error("[landing] database unavailable, serving default content");
@@ -159,12 +168,13 @@ async function readLandingData(locale: Locale): Promise<LandingData> {
       content: defaultContent,
       roi: defaultRoi,
       projects: getDefaultProjects(locale),
+      testimonials: [quoteAsTestimonial(defaultContent.quote)],
     };
   }
 }
 
 /** Données de la landing par langue (la locale fait partie de la clé de cache). */
 export const getLandingData = unstable_cache(readLandingData, ["landing-data"], {
-  tags: ["landing", "projects", "roi-config", "site-content"],
+  tags: ["landing", "projects", "roi-config", "site-content", "testimonials"],
   revalidate: 3600,
 });

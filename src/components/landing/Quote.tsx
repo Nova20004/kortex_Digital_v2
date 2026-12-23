@@ -1,8 +1,10 @@
 import { HandArrow, HandNote, Sticker } from "@/components/landing/Decor";
+import { QuoteRotator } from "@/components/landing/QuoteRotator";
 import { SectionHeading } from "@/components/landing/SectionHeading";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { Locale } from "@/i18n/config";
-import type { LandingContent, LandingProject } from "@/lib/content";
+import type { LandingProject } from "@/lib/content";
+import type { Testimonial } from "@/lib/testimonials";
 
 const COPY = {
   fr: {
@@ -27,11 +29,11 @@ const COPY = {
 >;
 
 export function Quote({
-  data,
+  testimonials,
   projects,
   locale,
 }: {
-  data: LandingContent["quote"];
+  testimonials: Testimonial[];
   projects: LandingProject[];
   locale: Locale;
 }) {
@@ -48,33 +50,7 @@ export function Quote({
         <SectionHeading title={t.title} highlight={t.highlight} tone="yellow" />
         <div className="mt-14 grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
           <MotionReveal variant="tilt">
-          <figure className="relative rounded-[32px] border border-[var(--color-border)] bg-white px-6 pb-8 pt-12 text-center shadow-[0_24px_60px_rgba(15,23,42,0.08)] sm:px-10">
-            <svg
-              aria-hidden="true"
-              viewBox="0 0 48 36"
-              className="absolute left-1/2 top-0 h-10 w-12 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-[var(--color-odoo)] p-2 text-white"
-            >
-              <path
-                d="M4 34V20C4 10 9 4 18 2l2 5c-5 2-7 5-7 9h7v18Zm24 0V20c0-10 5-16 14-18l2 5c-5 2-7 5-7 9h7v18Z"
-                fill="currentColor"
-              />
-            </svg>
-            <Sticker tone="yellow" rotate="rotate-6" className="absolute -right-3 -top-3">
-              {t.sticker}
-            </Sticker>
-            <blockquote className="text-balance font-[family-name:var(--font-hand)] text-3xl font-semibold leading-snug text-[var(--color-text)] sm:text-4xl">
-              {data.text}
-            </blockquote>
-            <figcaption className="mt-6 flex items-center justify-center gap-3 text-left text-sm">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-bg-subtle)] font-bold text-[var(--color-odoo)] ring-1 ring-[var(--color-border)]">
-                DO
-              </span>
-              <span>
-                <span className="block font-semibold text-[var(--color-text)]">{data.author}</span>
-                <span className="block text-[var(--color-text-muted)]">{data.role}</span>
-              </span>
-            </figcaption>
-          </figure>
+            <QuoteRotator testimonials={testimonials} sticker={t.sticker} />
           </MotionReveal>
 
           <div className="relative">

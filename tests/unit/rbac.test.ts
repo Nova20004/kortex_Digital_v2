@@ -12,6 +12,7 @@ describe("matrice RBAC (docs/specs.md 6.1)", () => {
     expect(can("EDITOR", "admin.read")).toBe(true);
     expect(can("EDITOR", "content.write")).toBe(true);
     expect(can("EDITOR", "projects.write")).toBe(true);
+    expect(can("EDITOR", "testimonials.write")).toBe(true);
     expect(can("EDITOR", "leads.write")).toBe(true);
     expect(can("EDITOR", "leads.export")).toBe(true);
     expect(can("EDITOR", "settings.webhook")).toBe(false);

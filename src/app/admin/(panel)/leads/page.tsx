@@ -5,6 +5,7 @@ import { LeadItem } from "@/components/admin/LeadItem";
 import { leadStatusLabels, leadTypeLabels } from "@/components/admin/labels";
 import { Card, EmptyState, PageHeader, ReadOnlyNotice, buttonStyles } from "@/components/admin/ui";
 import { MotionReveal } from "@/components/ui/MotionReveal";
+import { parsePublicPath } from "@/i18n/config";
 import { cn } from "@/lib/utils";
 import { listLeads } from "@/server/admin-data";
 import { canEdit, requireAdminPage } from "@/server/admin-guard";
@@ -171,6 +172,8 @@ export default async function AdminLeadsPage({ searchParams }: { searchParams: P
                 internalNotes: lead.internalNotes ?? "",
                 createdAt: lead.createdAt.toISOString(),
                 consentAt: lead.consentAt.toISOString(),
+                sourcePage: lead.sourcePath ? parsePublicPath(lead.sourcePath).internal : null,
+                hasRoi: lead.roiSnapshot !== null,
               }}
             />
           ))}

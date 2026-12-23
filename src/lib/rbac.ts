@@ -11,6 +11,7 @@ export const permissionMinRole = {
   "admin.read": "VIEWER",
   "content.write": "EDITOR",
   "projects.write": "EDITOR",
+  "testimonials.write": "EDITOR",
   "leads.write": "EDITOR",
   "leads.export": "EDITOR",
   "settings.webhook": "ADMIN",

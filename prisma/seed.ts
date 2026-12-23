@@ -2,6 +2,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { defaultContent, defaultProjects, defaultRoi } from "../src/lib/content";
+import { defaultContentEn } from "../src/lib/content-en";
+import { LANDING_QUOTE_ID, QUOTE_FALLBACK_SATISFACTION } from "../src/lib/testimonials";
 import { siteLocale } from "../src/lib/site";
 import { hashPassword } from "../src/server/password";
 
@@ -103,7 +105,27 @@ async function main() {
   }
 }
 
+/** Premier retour client publié, repris de la citation de référence ; jamais recréé si la table contient déjà des retours. */
+async function seedTestimonials() {
+  if ((await prisma.testimonial.count()) > 0) return;
+  await prisma.testimonial.create({
+    data: {
+      id: LANDING_QUOTE_ID,
+      author: defaultContent.quote.author,
+      company: defaultContent.quote.role,
+      quote: defaultContent.quote.text,
+      satisfaction: QUOTE_FALLBACK_SATISFACTION,
+      category: "ODOO",
+      status: "PUBLISHED",
+      sortOrder: 1,
+      publishedAt: new Date(),
+      translations: { en: { quote: defaultContentEn.quote.text, company: defaultContentEn.quote.role } },
+    },
+  });
+}
+
 main()
+  .then(() => seedTestimonials())
   .then(async () => {
     await prisma.$disconnect();
   })
