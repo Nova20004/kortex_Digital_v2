@@ -7,12 +7,22 @@ import { useLeadModal } from "@/components/landing/LeadModalProvider";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/LocaleProvider";
-import { SPRING_CARD, SPRING_POP } from "@/lib/motion";
+import {
+  conversionNotice,
+  type Currency,
+  currencies,
+  currencyLabels,
+  currencySymbols,
+  DEFAULT_CURRENCY,
+  formatMoney,
+  formatReferenceDate,
+} from "@/lib/currency";
+import { SPRING_CARD, SPRING_POP, formatNumber } from "@/lib/motion";
 import {
   ANNUAL_DISCOUNT,
   buildProposalSummary,
   computeSavings,
-  formatEuro,
+  hourlyCostBounds,
   planCopy,
   planMonthlyPrice,
   plans,
@@ -33,22 +43,26 @@ const COPY = {
     monthly: "Mensuel",
     annual: "Annuel",
     annualBadge: `-${Math.round(ANNUAL_DISCOUNT * 100)} %`,
+    currencyLabel: "Devise d'affichage",
+    launch: "tarifs de lancement de l'agence",
+    referenceNote: (date: string) =>
+      `Grille de référence en euros. USD et MGA : conversion indicative (taux de référence à vérifier), au ${date}.`,
     from: "à partir de",
     perMonth: "HT / mois",
-    onQuote: "Sur devis",
+    onQuote: "Sur proposition",
+    onQuoteNote: "après audit de cadrage, chiffrage écrit HT",
     annualNote: "engagement 12 mois",
     monthlyNote: "sans engagement",
     featured: "Le plus demandé",
     requestProposal: "Demander une proposition",
     indicative:
-      "Tarifs indicatifs, hors taxes, donnés à titre d'exemple : chaque proposition est établie après un échange de cadrage. Aucun achat en ligne.",
+      "Tarifs indicatifs, hors taxes, aucune vente en ligne : prix de lancement donnés à titre d'exemple, chaque proposition est établie après un échange de cadrage.",
     calcTitle: "Calculateur de réduction des coûts",
     calcIntro: "Sélectionnez vos outils actuels et les services envisagés : l'estimation se met à jour en direct.",
     toolsLegend: "Outils actuels à consolider",
     servicesLegend: "Services Kortex Digital envisagés",
     users: "Nombre d'utilisateurs",
     hourlyCost: "Coût horaire chargé",
-    hourUnit: " €/h",
     current: "Coûts logiciels actuels",
     target: "Coût cible indicatif (Odoo + n8n)",
     licenceSavings: "Économie de licences",
@@ -68,22 +82,26 @@ const COPY = {
     monthly: "Monthly",
     annual: "Annual",
     annualBadge: `-${Math.round(ANNUAL_DISCOUNT * 100)}%`,
+    currencyLabel: "Display currency",
+    launch: "agency launch pricing",
+    referenceNote: (date: string) =>
+      `Reference grid in euros. USD and MGA: indicative conversion (reference rate to be checked), as of ${date}.`,
     from: "from",
     perMonth: "excl. VAT / month",
-    onQuote: "On quotation",
+    onQuote: "On proposal",
+    onQuoteNote: "after a scoping audit, written quote excl. VAT",
     annualNote: "12-month commitment",
     monthlyNote: "no commitment",
     featured: "Most requested",
     requestProposal: "Request a proposal",
     indicative:
-      "Indicative prices, excluding VAT, given as examples: every proposal is drawn up after a scoping call. No online purchase.",
+      "Indicative pricing, excluding VAT, no online sales: launch prices given as examples, every proposal is drawn up after a scoping call.",
     calcTitle: "Cost reduction calculator",
     calcIntro: "Select your current tools and the services you are considering: the estimate updates live.",
     toolsLegend: "Current tools to consolidate",
     servicesLegend: "Kortex Digital services considered",
     users: "Number of users",
     hourlyCost: "Loaded hourly cost",
-    hourUnit: " €/h",
     current: "Current software costs",
     target: "Indicative target cost (Odoo + n8n)",
     licenceSavings: "Licence savings",
@@ -98,7 +116,7 @@ const COPY = {
     calcNote: "Indicative estimate based on average market costs; it does not constitute an offer.",
     empty: "Select at least one tool or service to run the estimate.",
   },
-} satisfies Record<Locale, Record<string, string>>;
+} satisfies Record<Locale, Record<string, string | ((date: string) => string)>>;
 
 function toggle<T>(list: T[], value: T): T[] {
   return list.includes(value) ? list.filter((item) => item !== value) : [...list, value];
@@ -110,16 +128,25 @@ export function PricingExplorer() {
   const { openModal } = useLeadModal();
   const baseId = useId();
   const [billing, setBilling] = useState<Billing>("annual");
+  const [currency, setCurrency] = useState<Currency>(DEFAULT_CURRENCY);
   const [selectedTools, setSelectedTools] = useState<ToolId[]>(["crm", "invoicing", "ipaas"]);
   const [selectedServices, setSelectedServices] = useState<ServiceId[]>(["odoo", "automation"]);
   const [users, setUsers] = useState(10);
-  const [hourlyCost, setHourlyCost] = useState(35);
+  const [hourlyCost, setHourlyCost] = useState(hourlyCostBounds[DEFAULT_CURRENCY].default);
+  const bounds = hourlyCostBounds[currency];
+  const money = (value: number) => formatMoney(value, currency, locale);
+  const notice = conversionNotice(currency, locale) ?? t.referenceNote(formatReferenceDate(locale));
+
+  function changeCurrency(next: Currency) {
+    setCurrency(next);
+    setHourlyCost(hourlyCostBounds[next].default);
+  }
 
   const input = useMemo(
     () => ({ tools: selectedTools, services: selectedServices, users, hourlyCost }),
     [selectedTools, selectedServices, users, hourlyCost],
   );
-  const result = useMemo(() => computeSavings(input), [input]);
+  const result = useMemo(() => computeSavings(input, currency), [input, currency]);
   const hasSelection = selectedTools.length > 0 || selectedServices.length > 0;
   const percent = locale === "fr" ? "\u00a0%" : "%";
 
@@ -127,10 +154,15 @@ export function PricingExplorer() {
     const message = buildProposalSummary(locale, {
       planId,
       billing,
+      currency,
       input,
       result: hasSelection ? result : undefined,
     });
-    openModal("DIAGNOSTIC", { message, source: planId ? `pricing:${planId}` : "pricing:calculator" });
+    openModal("PROPOSAL", {
+      message,
+      source: planId ? `pricing:${planId}` : "pricing:calculator",
+      proposal: { planId, billing, currency, users, hourlyCost, tools: selectedTools, services: selectedServices },
+    });
   }
 
   return (
@@ -140,11 +172,13 @@ export function PricingExplorer() {
           <h2 id={`${baseId}-plans`} className="sr-only">
             {t.billingLabel}
           </h2>
+          <p className="text-center font-[family-name:var(--font-hand)] text-xl text-[var(--color-odoo)]">{t.launch}</p>
+          <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
           <LayoutGroup id="billing-toggle">
             <div
               role="radiogroup"
               aria-label={t.billingLabel}
-              className="mx-auto flex w-fit items-center gap-1 rounded-full border border-[var(--color-border)] bg-white p-1 shadow-[var(--shadow-card)]"
+              className="flex w-fit items-center gap-1 rounded-full border border-[var(--color-border)] bg-white p-1 shadow-[var(--shadow-card)]"
             >
               {(["monthly", "annual"] as const).map((value) => {
                 const active = billing === value;
@@ -184,11 +218,52 @@ export function PricingExplorer() {
               })}
             </div>
           </LayoutGroup>
+          <LayoutGroup id="currency-toggle">
+            <div
+              role="radiogroup"
+              aria-label={t.currencyLabel}
+              className="flex w-fit items-center gap-1 rounded-full border border-[var(--color-border)] bg-white p-1 shadow-[var(--shadow-card)]"
+            >
+              {currencies.map((value) => {
+                const active = currency === value;
+                return (
+                  <button
+                    key={value}
+                    type="button"
+                    role="radio"
+                    aria-checked={active}
+                    aria-label={currencyLabels[locale][value]}
+                    title={currencyLabels[locale][value]}
+                    onClick={() => changeCurrency(value)}
+                    className={cn(
+                      "relative inline-flex min-h-10 items-center gap-1.5 rounded-full px-3.5 text-sm font-semibold transition-colors",
+                      active ? "text-white" : "text-[var(--color-text)] hover:text-[var(--color-blue)]",
+                    )}
+                  >
+                    {active ? (
+                      <motion.span
+                        layoutId="currency-pill"
+                        aria-hidden="true"
+                        className="absolute inset-0 rounded-full bg-[var(--color-blue)]"
+                        transition={SPRING_CARD}
+                      />
+                    ) : null}
+                    <span className="relative font-[family-name:var(--font-display)]">{currencySymbols[value]}</span>
+                    <span className="relative">{value}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </LayoutGroup>
+          </div>
+          <p className="mx-auto mt-3 max-w-2xl text-center text-xs leading-5 text-[var(--color-text-muted)]" aria-live="polite">
+            <span className="font-semibold text-[var(--color-text)]">{currencyLabels[locale][currency]}</span> · {notice}
+          </p>
 
           <MotionReveal as="ul" stagger={0.1} delay={100} className="mt-10 grid gap-6 lg:grid-cols-3">
             {plans.map((plan) => {
               const copy = planCopy[locale][plan.id];
-              const price = planMonthlyPrice(plan, billing);
+              const price = planMonthlyPrice(plan, billing, currency);
               return (
                 <MotionItem
                   as="li"
@@ -214,15 +289,26 @@ export function PricingExplorer() {
                     {price !== null ? (
                       <>
                         <p className="text-xs text-[var(--color-text-muted)]">{t.from}</p>
-                        <p className="font-[family-name:var(--font-hand)] text-5xl font-bold leading-none text-[var(--color-odoo)]">
-                          {formatEuro(price, locale)}
+                        <p
+                          className={cn(
+                            "font-[family-name:var(--font-hand)] font-bold leading-none text-[var(--color-odoo)]",
+                            currency === "MGA" ? "text-4xl" : "text-5xl",
+                          )}
+                        >
+                          {money(price)}
                         </p>
                         <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                           {t.perMonth} · {billing === "annual" ? t.annualNote : t.monthlyNote}
                         </p>
                       </>
                     ) : (
-                      <p className="font-[family-name:var(--font-hand)] text-5xl font-bold text-[var(--color-odoo)]">{t.onQuote}</p>
+                      <>
+                        <p className="text-xs text-[var(--color-text-muted)]">&nbsp;</p>
+                        <p className="font-[family-name:var(--font-hand)] text-5xl font-bold leading-none text-[var(--color-odoo)]">
+                          {t.onQuote}
+                        </p>
+                        <p className="mt-1 text-xs text-[var(--color-text-muted)]">{t.onQuoteNote}</p>
+                      </>
                     )}
                   </div>
                   <ul className="mt-5 flex-1 space-y-2 text-sm text-[var(--color-text)]">
@@ -296,15 +382,24 @@ export function PricingExplorer() {
                   ))}
                 </div>
               </fieldset>
-              <Slider id={`${baseId}-users`} label={t.users} unit="" min={1} max={200} value={users} onChange={setUsers} />
+              <Slider
+                id={`${baseId}-users`}
+                label={t.users}
+                min={1}
+                max={200}
+                value={users}
+                onChange={setUsers}
+                format={(value) => formatNumber(value, 0, locale)}
+              />
               <Slider
                 id={`${baseId}-hourly`}
                 label={t.hourlyCost}
-                unit={t.hourUnit}
-                min={15}
-                max={120}
+                min={bounds.min}
+                max={bounds.max}
+                step={bounds.step}
                 value={hourlyCost}
                 onChange={setHourlyCost}
+                format={(value) => `${money(value)}/h`}
               />
             </div>
 
@@ -312,25 +407,25 @@ export function PricingExplorer() {
               {hasSelection ? (
                 <>
                   <dl className="space-y-3 text-sm">
-                    <ResultRow label={t.current} value={`${formatEuro(result.currentMonthly, locale)} ${t.perMonthShort}`} />
-                    <ResultRow label={t.target} value={`${formatEuro(result.targetMonthly, locale)} ${t.perMonthShort}`} />
+                    <ResultRow label={t.current} value={`${money(result.currentMonthly)} ${t.perMonthShort}`} />
+                    <ResultRow label={t.target} value={`${money(result.targetMonthly)} ${t.perMonthShort}`} />
                     <ResultRow
                       label={t.licenceSavings}
-                      value={`${formatEuro(result.licenceSavingsMonthly, locale)} ${t.perMonthShort}`}
+                      value={`${money(result.licenceSavingsMonthly)} ${t.perMonthShort}`}
                       accent="text-[var(--color-emerald)]"
                     />
                     <ResultRow label={t.reduction} value={`${result.licenceReductionPercent}${percent}`} accent="text-[var(--color-emerald)]" />
                     <ResultRow label={t.hours} value={`${result.hoursSavedMonthly}${t.hoursUnit}`} accent="text-[var(--color-blue)]" />
-                    <ResultRow label={t.timeValue} value={`${formatEuro(result.timeValueMonthly, locale)} ${t.perMonthShort}`} />
+                    <ResultRow label={t.timeValue} value={`${money(result.timeValueMonthly)} ${t.perMonthShort}`} />
                   </dl>
                   <div className="mt-5 border-t border-dashed border-[var(--color-border)] pt-5">
                     <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">{t.total}</p>
                     <p className="mt-1 font-[family-name:var(--font-hand)] text-5xl font-bold leading-none text-[var(--color-odoo)]">
-                      <span className="hl hl-yellow">{formatEuro(result.totalSavingsYearly, locale)}</span>
+                      <span className="hl hl-yellow">{money(result.totalSavingsYearly)}</span>
                       <span className="ml-2 text-2xl text-[var(--color-text-muted)]">{t.perYear}</span>
                     </p>
                     <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-                      {formatEuro(result.totalSavingsMonthly, locale)} {t.perMonthShort}
+                      {money(result.totalSavingsMonthly)} {t.perMonthShort}
                     </p>
                   </div>
                 </>
@@ -347,7 +442,9 @@ export function PricingExplorer() {
               >
                 {t.calcCta}
               </motion.button>
-              <p className="mt-3 text-xs leading-5 text-[var(--color-text-muted)]">{t.calcNote}</p>
+              <p className="mt-3 text-xs leading-5 text-[var(--color-text-muted)]">
+                {t.calcNote} {conversionNotice(currency, locale) ?? ""}
+              </p>
             </div>
           </div>
         </MotionReveal>
@@ -388,19 +485,21 @@ function ChoiceChip({ checked, onChange, label }: { checked: boolean; onChange: 
 function Slider({
   id,
   label,
-  unit,
   min,
   max,
+  step = 1,
   value,
   onChange,
+  format,
 }: {
   id: string;
   label: string;
-  unit: string;
   min: number;
   max: number;
+  step?: number;
   value: number;
   onChange: (value: number) => void;
+  format: (value: number) => string;
 }) {
   return (
     <div>
@@ -409,8 +508,7 @@ function Slider({
           {label}
         </label>
         <span className="min-w-12 rounded-lg bg-[#f6eef4] px-2 py-0.5 text-center font-[family-name:var(--font-display)] text-sm font-bold text-[var(--color-odoo)]">
-          {value}
-          {unit}
+          {format(value)}
         </span>
       </div>
       <input
@@ -418,19 +516,14 @@ function Slider({
         type="range"
         min={min}
         max={max}
+        step={step}
         value={value}
         onChange={(event) => onChange(Number(event.target.value))}
         className="w-full accent-[var(--color-odoo)]"
       />
       <div className="mt-1 flex justify-between text-[11px] text-[var(--color-text-muted)]">
-        <span>
-          {min}
-          {unit}
-        </span>
-        <span>
-          {max}
-          {unit}
-        </span>
+        <span>{format(min)}</span>
+        <span>{format(max)}</span>
       </div>
     </div>
   );

@@ -9,15 +9,16 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import type { LeadIntent, RoiInput } from "@/lib/lead-intent";
+import type { ProposalInput } from "@/lib/pricing";
 
-export type LeadIntent = "DIAGNOSTIC" | "AUDIT";
-
-/** Saisie du simulateur ROI ; le serveur recalcule l'estimation à partir de ces deux valeurs. */
-export type RoiInput = { collaborators: number; hoursPerWeek: number };
+export type { LeadIntent, RoiInput } from "@/lib/lead-intent";
 
 export type LeadModalOptions = {
   message?: string;
   source?: string;
+  /** Cadrage tarifaire (formule, devise, calculateur) joint à une demande de proposition. */
+  proposal?: ProposalInput;
 };
 
 type LeadModalContextValue = {
@@ -25,6 +26,7 @@ type LeadModalContextValue = {
   intent: LeadIntent;
   prefillMessage?: string;
   source?: string;
+  proposal?: ProposalInput;
   /** Incremented on every openModal call so consumers can reset prefilled fields. */
   requestId: number;
   /** Dernière saisie du simulateur au moment de l'ouverture, null si le simulateur n'a pas été utilisé. */
@@ -51,7 +53,7 @@ export function LeadModalProvider({ children }: { children: ReactNode }) {
   const openModal = useCallback((nextIntent: LeadIntent, nextOptions?: LeadModalOptions) => {
     setIntent(nextIntent);
     setRoi(roiRef.current);
-    setOptions({ message: nextOptions?.message, source: nextOptions?.source });
+    setOptions({ message: nextOptions?.message, source: nextOptions?.source, proposal: nextOptions?.proposal });
     setRequestId((id) => id + 1);
     setOpen(true);
   }, []);
@@ -66,6 +68,7 @@ export function LeadModalProvider({ children }: { children: ReactNode }) {
       intent,
       prefillMessage: options.message,
       source: options.source,
+      proposal: options.proposal,
       requestId,
       roi,
       reportRoi,

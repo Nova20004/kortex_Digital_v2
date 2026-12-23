@@ -16,7 +16,8 @@ import {
 import { Badge, Card, PageHeader, ReadOnlyNotice, buttonStyles } from "@/components/admin/ui";
 import { parsePublicPath } from "@/i18n/config";
 import { formatNumber } from "@/lib/motion";
-import { planCopy, type PlanId } from "@/lib/pricing";
+import { currencyLabels, formatMoney } from "@/lib/currency";
+import { planCopy, serviceLabels, toolLabels, type PlanId } from "@/lib/pricing";
 import { getLeadDetail } from "@/server/admin-data";
 import { canEdit, requireAdminPage } from "@/server/admin-guard";
 import { recordIdSchema } from "@/server/schemas";
@@ -29,6 +30,7 @@ function ctaLabel(cta: string): string {
     const plan = planCopy.fr[cta.slice("pricing:".length) as PlanId];
     return plan ? `Tarification : formule ${plan.name}` : cta;
   }
+  if (cta === "nav:partenaire") return "Menu : devenir partenaire";
   return cta;
 }
 
@@ -59,6 +61,7 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
   if (!lead) notFound();
 
   const roi = lead.roiSnapshot;
+  const proposal = lead.proposalSnapshot;
   const sourcePage = lead.sourcePath ? parsePublicPath(lead.sourcePath).internal : null;
   const timeline = [
     ...lead.history.map((entry) => ({
@@ -138,6 +141,59 @@ export default async function LeadDetailPage({ params }: { params: Promise<{ id:
               {lead.message || <Muted>Aucun message.</Muted>}
             </p>
           </Card>
+
+          {proposal ? (
+            <Card as="section" className="paper-grid p-6">
+              <SectionTitle>Cadrage tarifaire joint</SectionTitle>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-3">
+                <div className="rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Formule</dt>
+                  <dd className="font-[family-name:var(--font-hand)] text-2xl font-bold text-[var(--color-odoo)]">
+                    {proposal.planId ? planCopy.fr[proposal.planId].name : "Calculateur"}
+                  </dd>
+                  <dd className="text-xs text-[var(--color-text-muted)]">
+                    {proposal.billing === "annual" ? "Engagement annuel" : "Engagement mensuel"}
+                  </dd>
+                </div>
+                <div className="rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Prix indicatif HT / mois</dt>
+                  <dd className="font-[family-name:var(--font-hand)] text-2xl font-bold text-[var(--color-blue)]">
+                    {proposal.monthlyPrice !== null
+                      ? formatMoney(proposal.monthlyPrice, proposal.currency, "fr")
+                      : proposal.planId
+                        ? "Après audit"
+                        : "Non choisi"}
+                  </dd>
+                </div>
+                <div className="rounded-2xl border border-[var(--color-border)] bg-white px-4 py-3">
+                  <dt className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">Économie estimée</dt>
+                  <dd className="font-[family-name:var(--font-hand)] text-2xl font-bold text-[var(--color-emerald)]">
+                    {proposal.savingsYearly !== null ? `${formatMoney(proposal.savingsYearly, proposal.currency, "fr")} / an` : "Non calculée"}
+                  </dd>
+                </div>
+              </dl>
+              <dl className="mt-4 grid gap-4 sm:grid-cols-2">
+                <Field label="Devise">
+                  {currencyLabels.fr[proposal.currency]}
+                  {proposal.currency !== "EUR" ? (
+                    <Muted>
+                      {" "}
+                      (1 € = {formatNumber(proposal.rate, proposal.currency === "MGA" ? 0 : 2)}, taux de référence du {proposal.rateDate})
+                    </Muted>
+                  ) : null}
+                </Field>
+                <Field label="Utilisateurs">
+                  {formatNumber(proposal.users)} · coût horaire {formatMoney(proposal.hourlyCost, proposal.currency, "fr")}
+                </Field>
+                <Field label="Outils actuels">
+                  {proposal.tools.length > 0 ? proposal.tools.map((id) => toolLabels.fr[id]).join(", ") : <Muted>Aucun</Muted>}
+                </Field>
+                <Field label="Services souhaités">
+                  {proposal.services.length > 0 ? proposal.services.map((id) => serviceLabels.fr[id]).join(", ") : <Muted>Aucun</Muted>}
+                </Field>
+              </dl>
+            </Card>
+          ) : null}
 
           <Card as="section" className="paper-grid p-6">
             <SectionTitle>Estimation du simulateur ROI</SectionTitle>

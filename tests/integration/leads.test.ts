@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { GET as exportLeads } from "@/app/api/admin/leads/export/route";
 import { POST as createLead } from "@/app/api/leads/route";
 import { defaultRoi } from "@/lib/content";
+import { buildProposalSnapshot, hourlyCostBounds, type ProposalInput } from "@/lib/pricing";
 import { buildRoiSnapshot } from "@/lib/roi";
 import { updateLeadAction } from "@/server/actions/leads";
 import { getLeadDetail } from "@/server/admin-data";
@@ -188,6 +189,69 @@ describe("origine et estimation ROI du lead", () => {
       locale: "en",
       roiSnapshot: { collaborators: defaultRoi.maxCollaborators, hoursPerWeek: 6 },
     });
+  });
+});
+
+describe("devise et cadrage tarifaire du lead", () => {
+  const proposalContext = {
+    sourcePath: "/tarification",
+    sourceCta: "pricing:pme",
+    locale: "fr",
+    currency: "MGA",
+    proposal: { planId: "pme", billing: "annual", users: 12, hourlyCost: 900_000, tools: ["crm", "ipaas"], services: ["odoo"] },
+  };
+
+  it("enregistre la devise et recalcule la proposition côté serveur (bornée)", async () => {
+    const response = await createLead(
+      jsonRequest("/api/leads", { ...validLead, ...proposalContext }, { "x-forwarded-for": freshIp() }),
+    );
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    const lead = await getPrisma().lead.findUniqueOrThrow({ where: { id } });
+    expect(lead.type).toBe("DIAGNOSTIC");
+    expect(lead.currency).toBe("MGA");
+    const expected = buildProposalSnapshot({ ...proposalContext.proposal, currency: "MGA" } as ProposalInput);
+    expect(expected.hourlyCost).toBe(hourlyCostBounds.MGA.max);
+    expect(lead.proposalSnapshot).toEqual(expected);
+    expect(lead.roiSnapshot).toBeNull();
+  });
+
+  it("refuse une devise inconnue ou un prix fourni par le client", async () => {
+    const cases = [
+      { ...proposalContext, currency: "GBP" },
+      { ...proposalContext, proposal: { ...proposalContext.proposal, monthlyPrice: 1 } },
+      { ...proposalContext, proposal: { ...proposalContext.proposal, planId: "gold" } },
+    ];
+    for (const extra of cases) {
+      const response = await createLead(jsonRequest("/api/leads", { ...validLead, ...extra }, { "x-forwarded-for": freshIp() }));
+      expect(response.status).toBe(400);
+    }
+    expect(await getPrisma().lead.count()).toBe(0);
+  });
+
+  it("transmet la devise et la proposition dans le webhook, la fiche et l'export CSV", async () => {
+    await enableWebhook();
+    const fetchMock = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(async () => new Response(null, { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const response = await createLead(
+      jsonRequest("/api/leads", { ...validLead, ...proposalContext, currency: "USD" }, { "x-forwarded-for": freshIp() }),
+    );
+    const { id } = (await response.json()) as { id: string };
+    await flushAfter();
+    const payload = JSON.parse(String(fetchMock.mock.calls[0][1].body));
+    expect(payload).toMatchObject({ currency: "USD", proposalSnapshot: { planId: "pme", currency: "USD", monthlyPrice: 490 } });
+    vi.unstubAllGlobals();
+
+    const detail = await getLeadDetail(id);
+    expect(detail?.proposalSnapshot).toMatchObject({ planId: "pme", billing: "annual", currency: "USD" });
+
+    await loginAs(await createUser("EDITOR", "Éditrice devise"));
+    const csv = await (await exportLeads(new Request(`http://localhost/api/admin/leads/export?id=${id}`))).text();
+    const [header, row] = csv.trim().split("\r\n");
+    expect(header).toContain("Devise");
+    expect(header).toContain("Formule");
+    expect(row).toContain("USD");
+    expect(row).toContain("Croissance");
   });
 });
 

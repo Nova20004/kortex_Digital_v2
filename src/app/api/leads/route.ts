@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { after, type NextRequest } from "next/server";
 import { Prisma } from "@/generated/prisma/client";
+import { DEFAULT_CURRENCY } from "@/lib/currency";
+import { buildProposalSnapshot } from "@/lib/pricing";
 import { buildRoiSnapshot } from "@/lib/roi";
 import { getPrisma } from "@/server/db";
 import { toRoiSettings } from "@/server/landing";
@@ -71,6 +73,9 @@ export async function POST(request: NextRequest) {
     const roiSnapshot = data.roi
       ? buildRoiSnapshot(data.roi, toRoiSettings(await prisma.roiConfig.findUnique({ where: { id: "default" } })))
       : null;
+    const currency = data.currency ?? (data.proposal ? DEFAULT_CURRENCY : null);
+    const proposalSnapshot =
+      data.proposal && currency ? buildProposalSnapshot({ ...data.proposal, currency }) : null;
     const lead = await prisma.lead.create({
       data: {
         name: data.name,
@@ -84,6 +89,8 @@ export async function POST(request: NextRequest) {
         sourceCta: data.sourceCta ?? null,
         locale: data.locale ?? null,
         roiSnapshot: roiSnapshot ? (roiSnapshot as Prisma.InputJsonValue) : Prisma.DbNull,
+        currency,
+        proposalSnapshot: proposalSnapshot ? (proposalSnapshot as Prisma.InputJsonValue) : Prisma.DbNull,
       },
     });
 

@@ -102,6 +102,10 @@ model Lead {
   locale        String?
   /// Estimation du simulateur jointe à la demande, recalculée côté serveur.
   roiSnapshot   Json?
+  /// Devise d'affichage choisie sur /tarification (EUR, USD, MGA).
+  currency      String?
+  /// Cadrage tarifaire joint à une demande de proposition, recalculé côté serveur.
+  proposalSnapshot Json?
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
 

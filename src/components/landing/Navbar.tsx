@@ -514,7 +514,7 @@ export function Navbar() {
 function PartnerCta({ copy, onClick, className }: { copy: NavCopy; onClick: () => void; className?: string }) {
   return (
     <LeadCtaButton
-      intent="DIAGNOSTIC"
+      intent="PARTNER"
       variant="nav"
       message={copy.partnerMessage}
       source="nav:partenaire"

@@ -388,7 +388,7 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 - Entre 1024 et 1280 px, l'entrée « Partenaires » est masquée dans la barre (comme l'était « Simulateur ») et reste accessible depuis la barre inférieure du menu Solutions.
 
 ### En cours / Prochaine étape exacte
-- Ajustements en attente de validation, non commités (avec le Lot 3C).
+- Validé et commité avec le Lot 3C (`099e27e`).
 
 ### Résultat des commandes
 | Commande | Résultat |
@@ -397,4 +397,37 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 | `pnpm typecheck` | OK |
 | `pnpm build` | OK — 26 routes pré-rendues (dont `/icon.png`, `/apple-icon.png`, `/manifest.webmanifest`) ; 1 avertissement `metadataBase` (8.7) |
 | `pnpm test` | OK — 15 fichiers, 113 tests (59 unitaires, 54 intégration) |
+
+## Phase 3 — Tarification multi-devises et modale « Demander une proposition » (2026-12-23)
+
+### Fait
+- **Devises** (`src/lib/currency.ts`) : EUR, USD et MGA. Grille établie en euros, conversion à taux de référence FIXES (`REFERENCE_RATES` : 1 € = 1,17 $ ; 1 € = 5 200 Ar) datés par `RATES_REFERENCE_DATE` (2026-12-23), aucun flux de change temps réel. `formatMoney` déterministe : « 1 234 € » / « €1,234 », « 1 234 $ » / « $1,234 », ariary en entiers « 2 170 000 Ar ». Arrondi des prix au pas de la devise (10 € / 10 $ / 10 000 Ar). `conversionNotice` : « Conversion indicative (taux de référence à vérifier) : 1 € = … au JJ/MM/AAAA ».
+- **Grille de lancement** (`src/lib/pricing.ts`) : Essentiel 190 € HT / mois (160 € en annuel), Croissance 490 € (420 € en annuel), Sur-mesure sans prix affiché, « Sur proposition après audit de cadrage » (fonctionnalités reformulées : audit de cadrage préalable, automatisations et agents « selon le périmètre », SLA retiré faute d'engagement défini). Remise annuelle de 15 % conservée. `planMonthlyPrice(plan, billing, currency)`, `formatPlanPrice`.
+- **Calculateur** : `computeSavings(input, currency)` exprime coûts de marché, coût horaire et gains dans la devise choisie ; bornes du coût horaire chargé par devise (`hourlyCostBounds` : 10–80 € défaut 30, 10–90 $ défaut 35, 5 000–60 000 Ar par pas de 1 000, défaut 15 000), remises au défaut à chaque changement de devise.
+- **`PricingExplorer`** : sélecteur de devise (radiogroup, pastille bleue animée) à côté du rythme de facturation, synchronisé entre cartes, calculateur et résumé ; mention de conversion datée sous les sélecteurs et sous le calculateur ; annotation manuscrite « tarifs de lancement de l'agence » ; note « Tarifs indicatifs, hors taxes, aucune vente en ligne » conservée. Aucun bouton d'achat.
+- **Modale par intention** (`src/lib/lead-intent.ts`) : intentions `DIAGNOSTIC`, `AUDIT`, `PROPOSAL`, `PARTNER`, avec titre, accroche, introduction, puces, confirmation et bouton dédiés en FR / EN (« Demander une proposition » / « Request a proposal », « Devenir partenaire » / « Become a partner »). `DiagnosticModal` choisit la colonne gauche : `ProposalAside` (nouveau) pour une proposition (formule et prix dans la devise, devise et mention de conversion, gains estimés, périmètre inclus, cadrage sans achat en ligne), panneau éditorial avec illustration dédiée pour un partenariat, panneau d'origine pour diagnostic et audit. Les boutons de `/tarification` ouvrent `PROPOSAL` avec le cadrage complet ; « Devenir partenaire » (Navbar) ouvre `PARTNER`.
+- **Contrat `POST /api/leads` conservé** : `buildLeadRequestBody` envoie toujours `type` DIAGNOSTIC ou AUDIT (proposition et partenariat en DIAGNOSTIC, distingués par `sourceCta`), plus deux champs facultatifs : `currency` (EUR / USD / MGA) et `proposal` (formule, rythme, utilisateurs, coût horaire, outils, services ; schéma strict, aucun prix accepté du client). Le simulateur ROI de la landing n'est joint qu'au diagnostic et à l'audit.
+- **Persistance** : migration additive `20261223160000_pricing_currency_proposal` (`Lead.currency TEXT`, `Lead.proposalSnapshot JSONB`, nullables). Le serveur recalcule le snapshot (`buildProposalSnapshot` : prix, taux, date, gains bornés) ; exposé dans le webhook (`currency`, `proposalSnapshot`), la fiche lead admin (carte « Cadrage tarifaire joint », libellé « Menu : devenir partenaire ») et l'export CSV (colonnes Devise, Formule, Prix indicatif / mois, Économie estimée / an).
+- **Tests** : `tests/unit/pricing.test.ts` réécrit (grille, conversions, formats, mention, bornes, snapshot), `tests/unit/lead-intent.test.ts` (textes par intention, absence d'emoji et de vocabulaire d'achat, corps de requête par intention), 3 tests d'intégration (snapshot recalculé et borné, refus devise inconnue / prix client / formule inconnue, webhook + fiche + CSV).
+
+### Vérifications effectuées (serveur de développement, 1280 px)
+- `/tarification` en MGA : cartes à 840 000 Ar et 2 170 000 Ar (annuel), Sur-mesure « Sur proposition », mention de conversion datée.
+- Modale ouverte depuis Croissance : titre « Demander une proposition », colonne gauche avec formule, devise, gains et périmètre ; message pré-rempli avec la devise. Aucune demande envoyée.
+
+### Décisions & écarts
+- Pas de nouvelle valeur dans l'enum `LeadType` : le contrat de l'API et les filtres de l'admin restent inchangés ; l'origine se lit dans `sourceCta` (`pricing:*`, `nav:partenaire`) et dans le snapshot de proposition.
+- Taux de change à vérifier avant toute communication commerciale : ils sont modifiables en un seul endroit (`REFERENCE_RATES` et `RATES_REFERENCE_DATE`).
+- Les coûts de marché des outils SaaS restent établis en euros puis convertis ; en MGA, le coût horaire local (défaut 15 000 Ar/h) rend la part « temps récupéré » plus faible que celle des licences, ce qui est attendu.
+
+### En cours / Prochaine étape exacte
+- En attente de validation, non commité.
+
+### Résultat des commandes
+| Commande | Résultat |
+| --- | --- |
+| `pnpm prisma migrate deploy` | OK — migration additive appliquée à la base de développement |
+| `pnpm lint` | OK, 0 avertissement |
+| `pnpm typecheck` | OK |
+| `pnpm build` | OK — 26 routes pré-rendues |
+| `pnpm test` | OK — 16 fichiers, 132 tests (75 unitaires, 57 intégration) |
 

@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Lead } from "@/generated/prisma/client";
+import { parseProposalSnapshot, type ProposalSnapshot } from "@/lib/pricing";
 import { parseRoiSnapshot, type RoiSnapshot } from "@/lib/roi";
 import { getPrisma } from "@/server/db";
 
@@ -23,6 +24,8 @@ export type LeadCreatedPayload = {
   sourceCta: string | null;
   locale: string | null;
   roiSnapshot: RoiSnapshot | null;
+  currency: string | null;
+  proposalSnapshot: ProposalSnapshot | null;
   createdAt: string;
 };
 
@@ -96,6 +99,8 @@ export function toLeadPayload(lead: Lead): LeadCreatedPayload {
     sourceCta: lead.sourceCta,
     locale: lead.locale,
     roiSnapshot: parseRoiSnapshot(lead.roiSnapshot),
+    currency: lead.currency,
+    proposalSnapshot: parseProposalSnapshot(lead.proposalSnapshot),
     createdAt: lead.createdAt.toISOString(),
   };
 }

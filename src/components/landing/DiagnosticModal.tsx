@@ -2,9 +2,18 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
-import { type LeadIntent, type RoiInput, useLeadModal } from "@/components/landing/LeadModalProvider";
+import { useLeadModal } from "@/components/landing/LeadModalProvider";
+import { ProposalAside } from "@/components/landing/ProposalAside";
 import { localePath, type Locale } from "@/i18n/config";
 import { useCurrentPage, useLocale } from "@/i18n/LocaleProvider";
+import {
+  acceptsRoi,
+  buildLeadRequestBody,
+  type IntentCopy,
+  intentCopy,
+  type LeadIntent,
+  type LeadRequestContext,
+} from "@/lib/lead-intent";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, formatNumber, modalBackdrop, modalPanel } from "@/lib/motion";
 
 type Submission = { status: "idle" | "sent"; email: string };
@@ -14,12 +23,9 @@ type FieldName = TextField | "consent";
 type Draft = Partial<Record<TextField, string>> & { consent?: boolean };
 type FormErrors = { fields: Partial<Record<FieldName, string>>; global?: string };
 type DeliveryResult = { ok: true } | { ok: false; errors: FormErrors };
-type LeadContext = { sourcePath: string; sourceCta?: string; locale: Locale; roi: RoiInput | null };
 
 const idle: Submission = { status: "idle", email: "" };
 const noErrors: FormErrors = { fields: {} };
-
-type Headline = { before: string; highlight: string; after: string };
 
 type ModalCopy = {
   fieldMessages: Record<FieldName, string>;
@@ -27,15 +33,6 @@ type ModalCopy = {
   rateLimitError: string;
   fieldsToFix: string;
   closeLabel: string;
-  auditHeadline: Headline;
-  diagnosticHeadline: Headline;
-  introStrong: string;
-  introText: string;
-  bullets: [string, string, string];
-  auditTitle: string;
-  diagnosticTitle: string;
-  sentTitle: string;
-  sentFollowUp: (email: string) => string;
   syncing: string;
   saved: string;
   honeypotLabel: string;
@@ -45,7 +42,6 @@ type ModalCopy = {
   companyLabel: string;
   messageLabel: string;
   consentText: string;
-  submit: string;
   roiAttached: (collaborators: string, hours: string) => string;
   roiRemove: string;
 };
@@ -64,20 +60,6 @@ const COPY = {
     rateLimitError: "Trop de demandes envoyées depuis votre connexion. Réessayez dans quelques minutes.",
     fieldsToFix: "Certains champs sont à corriger.",
     closeLabel: "Fermer la fenêtre",
-    auditHeadline: { before: "Cadrage ", highlight: "express", after: " en 20 min" },
-    diagnosticHeadline: { before: "Encouragez la ", highlight: "collaboration", after: " pour gagner en efficacité" },
-    introStrong: "Impliquez vos équipes.",
-    introText:
-      "Identifiez vos flux Odoo, vos automatisations n8n / Make et vos agents IA pour éliminer les doubles saisies à partir d'un plan clair.",
-    bullets: [
-      "Audit Odoo ERP, stocks, devis & facturation",
-      "Workflows n8n / Make & WhatsApp connectés",
-      "Réponse sous 24 h ouvrées, sans engagement",
-    ],
-    auditTitle: "Réserver un audit (20 min)",
-    diagnosticTitle: "Diagnostic gratuit",
-    sentTitle: "Merci, votre demande est envoyée.",
-    sentFollowUp: (email: string) => `Nous revenons vers vous${email ? ` à ${email}` : ""} sous 24 h ouvrées.`,
     syncing: "Synchronisation en cours…",
     saved: "Demande enregistrée.",
     honeypotLabel: "Site web",
@@ -87,7 +69,6 @@ const COPY = {
     companyLabel: "Entreprise",
     messageLabel: "Message",
     consentText: "J'accepte que Kortex Digital traite ces informations pour répondre à ma demande.",
-    submit: "Envoyer la demande",
     roiAttached: (collaborators: string, hours: string) =>
       `Votre estimation du simulateur sera jointe : ${collaborators} collaborateurs, ${hours} h manuelles par semaine.`,
     roiRemove: "Retirer",
@@ -105,20 +86,6 @@ const COPY = {
     rateLimitError: "Too many requests sent from your connection. Please try again in a few minutes.",
     fieldsToFix: "Some fields need to be corrected.",
     closeLabel: "Close dialog",
-    auditHeadline: { before: "", highlight: "Express", after: " scoping call in 20 min" },
-    diagnosticHeadline: { before: "Encourage ", highlight: "collaboration", after: " to boost efficiency" },
-    introStrong: "Get your teams on board.",
-    introText:
-      "Map your Odoo flows, n8n / Make automations and AI agents to eliminate duplicate data entry, starting from a clear plan.",
-    bullets: [
-      "Odoo ERP audit: inventory, quotes & invoicing",
-      "Connected n8n / Make & WhatsApp workflows",
-      "Reply within 24 business hours, no commitment",
-    ],
-    auditTitle: "Book an audit (20 min)",
-    diagnosticTitle: "Free assessment",
-    sentTitle: "Thank you, your request has been sent.",
-    sentFollowUp: (email: string) => `We will get back to you${email ? ` at ${email}` : ""} within 24 business hours.`,
     syncing: "Syncing…",
     saved: "Request saved.",
     honeypotLabel: "Website",
@@ -128,7 +95,6 @@ const COPY = {
     companyLabel: "Company",
     messageLabel: "Message",
     consentText: "I agree that Kortex Digital may process this information to respond to my request.",
-    submit: "Send request",
     roiAttached: (collaborators: string, hours: string) =>
       `Your simulator estimate will be attached: ${collaborators} employees, ${hours} manual hours per week.`,
     roiRemove: "Remove",
@@ -151,27 +117,14 @@ async function deliverLead(
   intent: LeadIntent,
   draft: Draft,
   website: string,
-  context: LeadContext,
+  context: LeadRequestContext,
   t: ModalCopy,
 ): Promise<DeliveryResult> {
   try {
     const response = await fetch("/api/leads", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: draft.name,
-        email: draft.email,
-        company: draft.company,
-        phone: draft.phone || undefined,
-        message: draft.message || undefined,
-        type: intent,
-        consent: draft.consent === true,
-        website,
-        sourcePath: context.sourcePath,
-        sourceCta: context.sourceCta,
-        locale: context.locale,
-        roi: context.roi ?? undefined,
-      }),
+      body: JSON.stringify(buildLeadRequestBody(intent, draft, website, context)),
     });
 
     if (response.ok) return { ok: true };
@@ -195,12 +148,13 @@ async function deliverLead(
 }
 
 export function DiagnosticModal() {
-  const { open, intent, prefillMessage, source, requestId, roi, closeModal } = useLeadModal();
+  const { open, intent, prefillMessage, source, proposal, requestId, roi, closeModal } = useLeadModal();
   const locale = useLocale();
   const page = useCurrentPage();
   const [roiRemovedFor, setRoiRemovedFor] = useState<number | null>(null);
-  const attachedRoi = roi && roiRemovedFor !== requestId ? roi : null;
+  const attachedRoi = roi && acceptsRoi(intent) && roiRemovedFor !== requestId ? roi : null;
   const t = COPY[locale];
+  const copy = intentCopy[locale][intent];
   const titleId = useId();
   const errorSummaryId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -211,7 +165,6 @@ export function DiagnosticModal() {
   const [errors, setErrors] = useState<FormErrors>(noErrors);
   const confirming = optimistic.status === "sent" && submission.status !== "sent";
   const hasErrors = Boolean(errors.global) || Object.keys(errors.fields).length > 0;
-  const headline = intent === "AUDIT" ? t.auditHeadline : t.diagnosticHeadline;
 
   useEffect(() => {
     if (!open) {
@@ -256,9 +209,10 @@ export function DiagnosticModal() {
       String(formData.get("website") ?? ""),
       {
         sourcePath: localePath(locale, page),
-        sourceCta: source && /^[a-z0-9:-]{1,40}$/.test(source) ? source : undefined,
+        sourceCta: source,
         locale,
         roi: attachedRoi,
+        proposal: intent === "PROPOSAL" ? proposal : null,
       },
       t,
     );
@@ -327,77 +281,11 @@ export function DiagnosticModal() {
           </svg>
         </button>
 
-        {/* Colonne gauche : visuel éditorial agrandi + flèche descendante */}
-        <aside className="paper-grid flex flex-col justify-between border-b border-[var(--color-border)] p-7 sm:p-9 lg:col-span-6 lg:border-b-0 lg:border-r">
-          <div>
-            <div className="relative mb-2 flex flex-col items-center lg:items-start">
-              <div className="flex w-full items-start justify-between pr-4">
-                <svg viewBox="0 0 96 96" className="h-24 w-24 shrink-0" fill="none" aria-hidden="true">
-                  <path
-                    d="M66 16c6 12 2 30-14 46l-11 11-12-12 11-11C56 21 74 17 86 23"
-                    fill="#FBBF24"
-                    stroke="#0F172A"
-                    strokeWidth="4"
-                    strokeLinejoin="round"
-                  />
-                  <path
-                    d="M34 62l-13 13m18-6-8 14m-4-20-14 8"
-                    stroke="#0F172A"
-                    strokeWidth="4"
-                    strokeLinecap="round"
-                  />
-                  <circle cx="63" cy="34" r="6" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" />
-                </svg>
-
-                <svg
-                  viewBox="0 0 140 120"
-                  className="-mb-10 mt-6 h-28 w-32 shrink-0 text-slate-300"
-                  fill="none"
-                  aria-hidden="true"
-                >
-                  <path
-                    d="M10 14c54 4 86 36 92 92"
-                    stroke="currentColor"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                  />
-                  <path
-                    d="m82 88 20 22 16-24"
-                    stroke="currentColor"
-                    strokeWidth="5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-              </div>
-            </div>
-
-            <h3 className="isolate mt-4 font-[family-name:var(--font-hand)] text-[42px] font-bold leading-[1.04] text-[var(--color-text)] sm:text-[48px]">
-              {headline.before}
-              <span className="relative inline-block px-1">
-                <span
-                  aria-hidden="true"
-                  className="absolute inset-x-0 bottom-1 -z-10 h-5 -rotate-1 rounded-sm bg-[#FDE68A]"
-                />
-                {headline.highlight}
-              </span>
-              {headline.after}
-            </h3>
-
-            <p className="mt-5 text-sm leading-relaxed text-[var(--color-text-muted)]">
-              <strong className="font-semibold text-[var(--color-text)]">
-                {t.introStrong}
-              </strong>{" "}
-              {t.introText}
-            </p>
-          </div>
-
-          <ul className="mt-7 space-y-2 rounded-2xl border border-[var(--color-border)] bg-white/90 p-4 text-xs font-medium text-slate-700">
-            {t.bullets.map((bullet) => (
-              <li key={bullet}>• {bullet}</li>
-            ))}
-          </ul>
-        </aside>
+        {intent === "PROPOSAL" ? (
+          <ProposalAside copy={copy} proposal={proposal ?? null} locale={locale} />
+        ) : (
+          <EditorialAside copy={copy} partner={intent === "PARTNER"} />
+        )}
 
         {/* Colonne droite : formulaire */}
         <div className="p-7 sm:p-9 lg:col-span-6">
@@ -405,7 +293,7 @@ export function DiagnosticModal() {
             id={titleId}
             className="pr-10 font-[family-name:var(--font-display)] text-2xl font-bold tracking-tight text-[var(--color-text)]"
           >
-            {intent === "AUDIT" ? t.auditTitle : t.diagnosticTitle}
+            {copy.title}
           </h2>
 
           <AnimatePresence mode="wait" initial={false}>
@@ -419,9 +307,9 @@ export function DiagnosticModal() {
               transition={SPRING_CARD}
               className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
             >
-              <p className="font-semibold">{t.sentTitle}</p>
+              <p className="font-semibold">{copy.sentTitle}</p>
               <p className="mt-1">
-                {t.sentFollowUp(optimistic.email)}
+                {copy.sentFollowUp(optimistic.email)}
               </p>
               <p className="mt-3 flex items-center gap-2 text-xs font-medium text-emerald-700">
                 <span
@@ -559,7 +447,7 @@ export function DiagnosticModal() {
                 transition={SPRING_POP}
                 className="mt-1 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-odoo)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--color-odoo-dark)]"
               >
-                {t.submit}
+                {copy.submit}
               </motion.button>
             </motion.form>
           )}
@@ -623,5 +511,61 @@ function FieldError({ id, message }: { id: string; message?: string }) {
     <p id={id} className="mt-1 text-xs font-medium text-rose-700">
       {message}
     </p>
+  );
+}
+function EditorialAside({ copy, partner }: { copy: IntentCopy; partner: boolean }) {
+  const { headline } = copy;
+  return (
+    <aside className="paper-grid flex flex-col justify-between border-b border-[var(--color-border)] p-7 sm:p-9 lg:col-span-6 lg:border-b-0 lg:border-r">
+      <div>
+        <div className="relative mb-2 flex flex-col items-center lg:items-start">
+          <div className="flex w-full items-start justify-between pr-4">
+            {partner ? (
+              <svg viewBox="0 0 96 96" className="h-24 w-24 shrink-0" fill="none" aria-hidden="true">
+                <circle cx="34" cy="48" r="20" fill="#BFDBFE" stroke="#0F172A" strokeWidth="4" />
+                <circle cx="62" cy="48" r="20" fill="#A7F3D0" fillOpacity="0.85" stroke="#0F172A" strokeWidth="4" />
+                <path d="M48 36v24" stroke="#714B67" strokeWidth="4" strokeLinecap="round" />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 96 96" className="h-24 w-24 shrink-0" fill="none" aria-hidden="true">
+                <path
+                  d="M66 16c6 12 2 30-14 46l-11 11-12-12 11-11C56 21 74 17 86 23"
+                  fill="#FBBF24"
+                  stroke="#0F172A"
+                  strokeWidth="4"
+                  strokeLinejoin="round"
+                />
+                <path d="M34 62l-13 13m18-6-8 14m-4-20-14 8" stroke="#0F172A" strokeWidth="4" strokeLinecap="round" />
+                <circle cx="63" cy="34" r="6" fill="#FFFFFF" stroke="#0F172A" strokeWidth="3.5" />
+              </svg>
+            )}
+
+            <svg viewBox="0 0 140 120" className="-mb-10 mt-6 h-28 w-32 shrink-0 text-slate-300" fill="none" aria-hidden="true">
+              <path d="M10 14c54 4 86 36 92 92" stroke="currentColor" strokeWidth="5" strokeLinecap="round" />
+              <path d="m82 88 20 22 16-24" stroke="currentColor" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" />
+            </svg>
+          </div>
+        </div>
+
+        <h3 className="isolate mt-4 font-[family-name:var(--font-hand)] text-[42px] font-bold leading-[1.04] text-[var(--color-text)] sm:text-[48px]">
+          {headline.before}
+          <span className="relative inline-block px-1">
+            <span aria-hidden="true" className="absolute inset-x-0 bottom-1 -z-10 h-5 -rotate-1 rounded-sm bg-[#FDE68A]" />
+            {headline.highlight}
+          </span>
+          {headline.after}
+        </h3>
+
+        <p className="mt-5 text-sm leading-relaxed text-[var(--color-text-muted)]">
+          <strong className="font-semibold text-[var(--color-text)]">{copy.introStrong}</strong> {copy.introText}
+        </p>
+      </div>
+
+      <ul className="mt-7 space-y-2 rounded-2xl border border-[var(--color-border)] bg-white/90 p-4 text-xs font-medium text-slate-700">
+        {copy.bullets.map((bullet) => (
+          <li key={bullet}>• {bullet}</li>
+        ))}
+      </ul>
+    </aside>
   );
 }

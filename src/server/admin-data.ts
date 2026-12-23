@@ -1,6 +1,7 @@
 import type { Prisma } from "@/generated/prisma/client";
 import { localeMeta, parsePublicPath, publicPages, type Locale, type PublicPage } from "@/i18n/config";
 import { defaultRoi, getDefaultContent, parseMetrics, type LandingContent, type RoiSettings } from "@/lib/content";
+import { parseProposalSnapshot, type ProposalSnapshot } from "@/lib/pricing";
 import { parseRoiSnapshot, type RoiSnapshot } from "@/lib/roi";
 import { redact } from "@/server/audit";
 import { getPrisma } from "@/server/db";
@@ -151,6 +152,7 @@ export type LeadDetail = {
   sourceCta: string | null;
   locale: string | null;
   roiSnapshot: RoiSnapshot | null;
+  proposalSnapshot: ProposalSnapshot | null;
   history: { id: string; action: string; actor: string | null; createdAt: Date; details: Record<string, string> }[];
 };
 
@@ -181,6 +183,7 @@ export async function getLeadDetail(id: string): Promise<LeadDetail | null> {
     sourceCta: lead.sourceCta,
     locale: lead.locale,
     roiSnapshot: parseRoiSnapshot(lead.roiSnapshot),
+    proposalSnapshot: parseProposalSnapshot(lead.proposalSnapshot),
     history: history.map((entry) => ({
       id: entry.id,
       action: entry.action,

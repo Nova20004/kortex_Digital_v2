@@ -1,4 +1,6 @@
 import { toCsv } from "@/lib/csv";
+import { formatMoney } from "@/lib/currency";
+import { parseProposalSnapshot, planCopy } from "@/lib/pricing";
 import { parseRoiSnapshot } from "@/lib/roi";
 import { logAudit } from "@/server/audit";
 import { AuthError, requireRole } from "@/server/auth";
@@ -60,9 +62,14 @@ export async function GET(request: Request) {
         "ROI collaborateurs",
         "ROI heures manuelles / semaine",
         "ROI heures économisées / an",
+        "Devise",
+        "Formule",
+        "Prix indicatif / mois",
+        "Économie estimée / an",
       ],
       leads.map((lead) => {
         const roi = parseRoiSnapshot(lead.roiSnapshot);
+        const proposal = parseProposalSnapshot(lead.proposalSnapshot);
         return [
           lead.createdAt,
           TYPE_LABELS[lead.type],
@@ -80,6 +87,10 @@ export async function GET(request: Request) {
           roi?.collaborators,
           roi?.hoursPerWeek,
           roi?.annualHoursSaved,
+          lead.currency,
+          proposal?.planId ? planCopy.fr[proposal.planId].name : proposal ? "Calculateur" : null,
+          proposal?.monthlyPrice != null ? formatMoney(proposal.monthlyPrice, proposal.currency, "fr") : null,
+          proposal?.savingsYearly != null ? formatMoney(proposal.savingsYearly, proposal.currency, "fr") : null,
         ];
       }),
     );

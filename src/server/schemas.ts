@@ -1,6 +1,8 @@
 import { z } from "zod";
 import type { LandingContent, ProjectMetric, RoiSettings } from "@/lib/content";
 import { contentLocales, locales, publicUrls } from "@/i18n/config";
+import { currencies } from "@/lib/currency";
+import { MAX_USERS } from "@/lib/pricing";
 import { siteLocale } from "@/lib/site";
 
 z.config(z.locales.fr());
@@ -59,6 +61,19 @@ export const leadCreateSchema = z.strictObject({
     .strictObject({
       collaborators: z.number().int().min(0).max(100_000),
       hoursPerWeek: z.number().min(0).max(168),
+    })
+    .optional(),
+  /** Devise d'affichage choisie sur /tarification. */
+  currency: z.enum(currencies).optional(),
+  /** Cadrage tarifaire uniquement : prix et économies sont recalculés côté serveur. */
+  proposal: z
+    .strictObject({
+      planId: z.enum(["freelance", "pme", "entreprise"]).optional(),
+      billing: z.enum(["monthly", "annual"]),
+      users: z.number().int().min(1).max(MAX_USERS),
+      hourlyCost: z.number().min(0).max(1_000_000),
+      tools: z.array(z.enum(["crm", "invoicing", "inventory", "projects", "helpdesk", "ipaas", "esign"])).max(7),
+      services: z.array(z.enum(["odoo", "automation", "agents"])).max(3),
     })
     .optional(),
 });
