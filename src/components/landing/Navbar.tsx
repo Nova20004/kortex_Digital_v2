@@ -2,7 +2,6 @@
 
 import { AnimatePresence, LayoutGroup, motion, type Variants } from "framer-motion";
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
-import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { LeadCtaButton } from "@/components/landing/LeadCtaButton";
 import { LocaleSwitch } from "@/components/landing/LocaleSwitch";
 import { Logo } from "@/components/ui/Logo";
@@ -10,7 +9,7 @@ import { localePath, type Locale } from "@/i18n/config";
 import { useCurrentPage, useLocale } from "@/i18n/LocaleProvider";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, makeStagger } from "@/lib/motion";
 
-type MenuId = "solutions" | "methode";
+type MenuId = "solutions" | "methode" | "partenaires";
 
 const dropdown: Variants = {
   hidden: { opacity: 0, y: -10, scale: 0.98 },
@@ -31,7 +30,7 @@ const dropdownItem: Variants = {
 type SolutionColumn = {
   title: string;
   color: string;
-  items: { label: string; href: string; icon: AppIconName }[];
+  items: { label: string; href: string }[];
 };
 
 type NavCopy = {
@@ -40,11 +39,14 @@ type NavCopy = {
   method: string;
   cases: string;
   pricing: string;
-  simulator: string;
+  partners: string;
+  partnersTitle: string;
+  partnersPitch: string;
+  becomePartner: string;
+  partnerMessage: string;
   cta: string;
   openMenu: string;
   closeMenu: string;
-  roiSimulator: string;
   pipelineExample: string;
   columns: SolutionColumn[];
   methodSteps: { code: string; label: string; text: string }[];
@@ -57,51 +59,55 @@ const COPY = {
     method: "Méthode",
     cases: "Cas clients",
     pricing: "Tarification",
-    simulator: "Simulateur",
+    partners: "Partenaires",
+    partnersTitle: "Construisons ensemble",
+    partnersPitch: "Agences, freelances et éditeurs : associez-vous à Kortex sur vos projets Odoo, n8n et IA.",
+    becomePartner: "Devenir partenaire",
+    partnerMessage:
+      "Bonjour, je souhaite devenir partenaire de Kortex Digital. Notre structure (agence, freelance, éditeur) : … Nos domaines : …",
     cta: "Diagnostic gratuit",
     openMenu: "Ouvrir le menu",
     closeMenu: "Fermer le menu",
-    roiSimulator: "Simulateur ROI",
     pipelineExample: "Exemple de pipeline",
     columns: [
       {
-        title: "Odoo ERP",
+        title: "ERP Odoo sur-mesure",
         color: "text-[#017E84]",
         items: [
-          { label: "CRM & Ventes", href: "/#services", icon: "crm" },
-          { label: "Inventaire & Achats", href: "/#services", icon: "stock" },
-          { label: "Facturation & Comptabilité", href: "/#services", icon: "invoice" },
-          { label: "Fabrication (MRP)", href: "/#services", icon: "manufacturing" },
+          { label: "Vendre plus vite : CRM et devis", href: "/#services" },
+          { label: "Stocks justes en temps réel", href: "/#services" },
+          { label: "Facturer sans ressaisie", href: "/#services" },
+          { label: "Production pilotée (MRP)", href: "/#services" },
         ],
       },
       {
-        title: "Automatisation",
+        title: "Flux automatisés",
         color: "text-[#E46E78]",
         items: [
-          { label: "Workflows n8n", href: "/#pipeline", icon: "workflow" },
-          { label: "Scénarios Make", href: "/#pipeline", icon: "workflow" },
-          { label: "Commandes WhatsApp", href: "/#pipeline", icon: "whatsapp" },
-          { label: "Site web & API", href: "/#pipeline", icon: "website" },
+          { label: "Workflows n8n clés en main", href: "/#pipeline" },
+          { label: "Scénarios Make sur-mesure", href: "/#pipeline" },
+          { label: "Commandes WhatsApp sans saisie", href: "/#pipeline" },
+          { label: "Site web relié à Odoo", href: "/#pipeline" },
         ],
       },
       {
-        title: "Agents IA",
+        title: "Agents IA B2B",
         color: "text-[var(--color-blue)]",
         items: [
-          { label: "Qualification des leads", href: "/#services", icon: "agent" },
-          { label: "Support niveau 1", href: "/#services", icon: "helpdesk" },
-          { label: "Contrôle des factures", href: "/#services", icon: "accounting" },
-          { label: "Reporting automatisé", href: "/#services", icon: "reporting" },
+          { label: "Leads qualifiés automatiquement", href: "/#services" },
+          { label: "Support niveau 1 en continu", href: "/#services" },
+          { label: "Factures contrôlées avant envoi", href: "/#services" },
+          { label: "Reporting livré chaque semaine", href: "/#services" },
         ],
       },
       {
         title: "Accompagnement",
         color: "text-[var(--color-odoo)]",
         items: [
-          { label: "Audit express (20 min)", href: "/#methode", icon: "crm" },
-          { label: "Cadrage & architecture", href: "/#methode", icon: "website" },
-          { label: "Formation des équipes", href: "/#methode", icon: "agent" },
-          { label: "Support & évolutions", href: "/#methode", icon: "helpdesk" },
+          { label: "Audit express en 20 min", href: "/#methode" },
+          { label: "Architecture cible chiffrée", href: "/#methode" },
+          { label: "Équipes formées et autonomes", href: "/#methode" },
+          { label: "Support et évolutions suivis", href: "/#methode" },
         ],
       },
     ],
@@ -118,51 +124,55 @@ const COPY = {
     method: "Method",
     cases: "Case studies",
     pricing: "Pricing",
-    simulator: "Simulator",
+    partners: "Partners",
+    partnersTitle: "Let's build together",
+    partnersPitch: "Agencies, freelancers and software vendors: team up with Kortex on your Odoo, n8n and AI projects.",
+    becomePartner: "Become a partner",
+    partnerMessage:
+      "Hello, I would like to become a Kortex Digital partner. Our organisation (agency, freelancer, vendor): … Our areas: …",
     cta: "Free assessment",
     openMenu: "Open menu",
     closeMenu: "Close menu",
-    roiSimulator: "ROI simulator",
     pipelineExample: "Pipeline example",
     columns: [
       {
-        title: "Odoo ERP",
+        title: "Tailored Odoo ERP",
         color: "text-[#017E84]",
         items: [
-          { label: "CRM & Sales", href: "/#services", icon: "crm" },
-          { label: "Inventory & Purchasing", href: "/#services", icon: "stock" },
-          { label: "Invoicing & Accounting", href: "/#services", icon: "invoice" },
-          { label: "Manufacturing (MRP)", href: "/#services", icon: "manufacturing" },
+          { label: "Sell faster: CRM and quotes", href: "/#services" },
+          { label: "Accurate stock in real time", href: "/#services" },
+          { label: "Invoice without re-keying", href: "/#services" },
+          { label: "Controlled production (MRP)", href: "/#services" },
         ],
       },
       {
-        title: "Automation",
+        title: "Automated flows",
         color: "text-[#E46E78]",
         items: [
-          { label: "n8n workflows", href: "/#pipeline", icon: "workflow" },
-          { label: "Make scenarios", href: "/#pipeline", icon: "workflow" },
-          { label: "WhatsApp orders", href: "/#pipeline", icon: "whatsapp" },
-          { label: "Website & API", href: "/#pipeline", icon: "website" },
+          { label: "Turnkey n8n workflows", href: "/#pipeline" },
+          { label: "Tailored Make scenarios", href: "/#pipeline" },
+          { label: "WhatsApp orders, zero typing", href: "/#pipeline" },
+          { label: "Website connected to Odoo", href: "/#pipeline" },
         ],
       },
       {
-        title: "AI agents",
+        title: "B2B AI agents",
         color: "text-[var(--color-blue)]",
         items: [
-          { label: "Lead qualification", href: "/#services", icon: "agent" },
-          { label: "Level 1 support", href: "/#services", icon: "helpdesk" },
-          { label: "Invoice checks", href: "/#services", icon: "accounting" },
-          { label: "Automated reporting", href: "/#services", icon: "reporting" },
+          { label: "Leads qualified automatically", href: "/#services" },
+          { label: "Always-on level 1 support", href: "/#services" },
+          { label: "Invoices checked before sending", href: "/#services" },
+          { label: "Reporting delivered weekly", href: "/#services" },
         ],
       },
       {
-        title: "Support",
+        title: "Guidance",
         color: "text-[var(--color-odoo)]",
         items: [
-          { label: "Express audit (20 min)", href: "/#methode", icon: "crm" },
-          { label: "Scoping & architecture", href: "/#methode", icon: "website" },
-          { label: "Team training", href: "/#methode", icon: "agent" },
-          { label: "Support & evolutions", href: "/#methode", icon: "helpdesk" },
+          { label: "Express audit in 20 min", href: "/#methode" },
+          { label: "Costed target architecture", href: "/#methode" },
+          { label: "Trained, autonomous teams", href: "/#methode" },
+          { label: "Ongoing support and evolutions", href: "/#methode" },
         ],
       },
     ],
@@ -186,6 +196,7 @@ export function Navbar() {
   const headerRef = useRef<HTMLElement>(null);
   const solutionsId = useId();
   const methodeId = useId();
+  const partnersId = useId();
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -310,10 +321,39 @@ export function Navbar() {
                     {t.pricing}
                   </a>
                 </NavSlot>
-                <NavSlot id="simulateur" active={indicator === "simulateur"} onHover={setHovered} className="hidden xl:block">
-                  <a href={href("/#simulateur")} className="relative block whitespace-nowrap rounded-lg px-3 py-2 hover:text-[var(--color-odoo)]">
-                    {t.simulator}
-                  </a>
+                <NavSlot id="partenaires" active={indicator === "partenaires"} onHover={setHovered} className="hidden xl:block">
+                  <MenuButton
+                    label={t.partners}
+                    open={openMenu === "partenaires"}
+                    controls={partnersId}
+                    onClick={() => toggle("partenaires")}
+                  />
+                  <AnimatePresence>
+                    {openMenu === "partenaires" ? (
+                      <motion.div
+                        key="partenaires"
+                        id={partnersId}
+                        variants={dropdown}
+                        initial="hidden"
+                        animate="show"
+                        exit="exit"
+                        className="paper-grid absolute right-0 top-[calc(100%+14px)] w-80 origin-top-right rounded-2xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]"
+                      >
+                        <motion.p
+                          variants={dropdownItem}
+                          className="-rotate-1 font-[family-name:var(--font-hand)] text-2xl font-bold leading-none text-[var(--color-odoo)]"
+                        >
+                          {t.partnersTitle}
+                        </motion.p>
+                        <motion.p variants={dropdownItem} className="mt-2 text-sm leading-6 text-[var(--color-text-muted)]">
+                          {t.partnersPitch}
+                        </motion.p>
+                        <motion.div variants={dropdownItem} className="mt-4">
+                          <PartnerCta copy={t} onClick={closeAll} className="w-full" />
+                        </motion.div>
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
                 </NavSlot>
               </div>
             </LayoutGroup>
@@ -380,12 +420,8 @@ export function Navbar() {
                         <a
                           href={href(item.href)}
                           onClick={closeAll}
-                          className="group flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm text-slate-700 hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
+                          className="block rounded-lg px-2 py-1.5 text-sm font-medium text-slate-700 hover:bg-[var(--color-bg-subtle)] hover:text-[var(--color-text)]"
                         >
-                          <AppIcon
-                            name={item.icon}
-                            className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover:scale-110"
-                          />
                           {item.label}
                         </a>
                       </li>
@@ -395,23 +431,20 @@ export function Navbar() {
               ))}
             </div>
             <div className="border-t border-[var(--color-border)] bg-slate-50/80">
-              <div className="flex items-center justify-center gap-10 px-6 py-3 text-sm text-slate-700">
-                <a href={href("/#simulateur")} onClick={closeAll} className="inline-flex items-center gap-2 hover:text-[var(--color-odoo)]">
-                  <AppIcon name="reporting" className="h-4 w-4" />
-                  {t.roiSimulator}
-                </a>
-                <a href={href("/cas-clients")} onClick={closeAll} className="inline-flex items-center gap-2 hover:text-[var(--color-odoo)]">
-                  <AppIcon name="crm" className="h-4 w-4" />
+              <div className="flex items-center justify-center gap-10 px-6 py-3 text-sm font-medium text-slate-700">
+                <a href={href("/cas-clients")} onClick={closeAll} className="hover:text-[var(--color-odoo)]">
                   {t.cases}
                 </a>
-                <a href={href("/tarification")} onClick={closeAll} className="inline-flex items-center gap-2 hover:text-[var(--color-odoo)]">
-                  <AppIcon name="invoice" className="h-4 w-4" />
+                <a href={href("/tarification")} onClick={closeAll} className="hover:text-[var(--color-odoo)]">
                   {t.pricing}
                 </a>
-                <a href={href("/#pipeline")} onClick={closeAll} className="inline-flex items-center gap-2 hover:text-[var(--color-odoo)]">
-                  <AppIcon name="workflow" className="h-4 w-4" />
+                <a href={href("/#pipeline")} onClick={closeAll} className="hover:text-[var(--color-odoo)]">
                   {t.pipelineExample}
                 </a>
+                <span className="inline-flex items-center gap-3">
+                  <span className="text-[var(--color-text-muted)]">{t.partners}</span>
+                  <PartnerCta copy={t} onClick={closeAll} />
+                </span>
               </div>
             </div>
           </motion.div>
@@ -441,8 +474,7 @@ export function Navbar() {
                 <ul className="mt-2 grid grid-cols-2 gap-1">
                   {column.items.map((item) => (
                     <li key={item.label}>
-                      <a href={href(item.href)} onClick={closeAll} className="flex items-center gap-2 rounded-lg py-1.5 text-sm">
-                        <AppIcon name={item.icon} className="h-4 w-4 shrink-0" />
+                      <a href={href(item.href)} onClick={closeAll} className="block rounded-lg py-1.5 text-sm">
                         {item.label}
                       </a>
                     </li>
@@ -460,9 +492,11 @@ export function Navbar() {
               <a href={href("/tarification")} onClick={closeAll} aria-current={page === "/tarification" ? "page" : undefined}>
                 {t.pricing}
               </a>
-              <a href={href("/#simulateur")} onClick={closeAll}>
-                {t.simulator}
-              </a>
+              <div className="mt-1 rounded-2xl border border-dashed border-[var(--color-border)] p-3">
+                <p className="font-[family-name:var(--font-hand)] text-xl font-bold leading-none text-[var(--color-odoo)]">{t.partners}</p>
+                <p className="mt-1 text-xs font-normal leading-5 text-[var(--color-text-muted)]">{t.partnersPitch}</p>
+                <PartnerCta copy={t} onClick={closeAll} className="mt-3" />
+              </div>
               <LocaleSwitch className="mt-1 self-start sm:hidden" onNavigate={closeAll} />
               <LeadCtaButton intent="DIAGNOSTIC" variant="nav" className="mt-2">
                 {t.cta}
@@ -474,6 +508,21 @@ export function Navbar() {
         </AnimatePresence>
       </div>
     </motion.header>
+  );
+}
+
+function PartnerCta({ copy, onClick, className }: { copy: NavCopy; onClick: () => void; className?: string }) {
+  return (
+    <LeadCtaButton
+      intent="DIAGNOSTIC"
+      variant="nav"
+      message={copy.partnerMessage}
+      source="nav:partenaire"
+      onClick={onClick}
+      className={`whitespace-nowrap ${className ?? ""}`}
+    >
+      {copy.becomePartner}
+    </LeadCtaButton>
   );
 }
 

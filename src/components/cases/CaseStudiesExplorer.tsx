@@ -2,6 +2,7 @@
 
 import { AnimatePresence, LayoutGroup, motion } from "framer-motion";
 import { useMemo, useState } from "react";
+import { QuoteMarkBadge, type QuoteMarkTone } from "@/components/cases/QuoteMarkBadge";
 import { ProjectFilters } from "@/components/landing/ProjectFilters";
 import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { Locale } from "@/i18n/config";
@@ -52,6 +53,7 @@ const COPY = {
 >;
 
 const ACCENTS = ["var(--color-odoo)", "var(--color-blue)", "var(--color-emerald)"];
+const QUOTE_TONES = ["blue", "emerald", "yellow"] as const satisfies readonly QuoteMarkTone[];
 
 export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: Testimonial[]; projects: LandingProject[] }) {
   const locale = useLocale();
@@ -112,7 +114,7 @@ export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: 
           ) : null}
         </div>
 
-        <motion.ul layout className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <motion.ul layout className="mt-10 grid gap-x-6 gap-y-10 md:grid-cols-2 lg:grid-cols-3">
           <AnimatePresence mode="popLayout" initial={false}>
             {visibleTestimonials.map((item, index) => (
               <motion.li
@@ -121,8 +123,9 @@ export function CaseStudiesExplorer({ testimonials, projects }: { testimonials: 
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0, transition: { duration: 0.45, ease: AE_EASE } }}
                 exit={{ opacity: 0, scale: 0.95, transition: { duration: 0.2, ease: AE_SNAP } }}
-                className="relative flex flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)]"
+                className="relative flex flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 pt-10 shadow-[var(--shadow-card)]"
               >
+                <QuoteMarkBadge tone={QUOTE_TONES[index % QUOTE_TONES.length]} />
                 <figure className="flex flex-1 flex-col">
                   <blockquote className="flex-1 font-[family-name:var(--font-hand)] text-2xl font-semibold leading-snug text-[var(--color-text)]">
                     {item.quote}

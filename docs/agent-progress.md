@@ -2,7 +2,7 @@
 
 Spec opérationnelle : `docs/agent-spec.md` (Phase 3 : section 8).
 
-Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : Lot 3A validé ; Lot 3B livré, en attente de validation (voir la fin du journal). Lots 3A et 3B non commités.
+Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : Lots 3A et 3B validés et commités (`9bc57d9`, `a5c4a36`, sans `.env`) ; Lot 3C et ajustements UI/UX livrés, non commités, en attente de validation (voir la fin du journal).
 
 ---
 
@@ -314,8 +314,7 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 - Base remise dans son état initial : retour, lead, compte et audits de test supprimés ; seul `landing-quote` subsiste.
 
 ### En cours / Prochaine étape exacte
-- Lot 3B en attente de validation. Lots 3A et 3B non commités.
-- Ensuite, sur feu vert : Lot 3C.
+- Lot 3B validé et commité (`a5c4a36`, avec le logo recadré) ; Lot 3C démarré (voir ci-dessous).
 
 ### Décisions & écarts
 - Détail dans `docs/agent-spec.md` 8.10 : `src/lib/roi.ts` hors liste blanche, migration renommée pour respecter l'ordre après le Lot 3A, repli EN de la citation reprise, « Citation de secours » dans `/admin/content`, bouton source renseigné seulement pour les CTA qui transmettent une `source`.
@@ -328,5 +327,74 @@ Phase 2 validée et commitée le 2026-12-23 (`d2a31a5`, sans `.env`). Phase 3 : 
 | `pnpm lint` | OK, 0 avertissement |
 | `pnpm typecheck` | OK |
 | `pnpm build` | OK — 23 pages ; nouvelles routes dynamiques `/admin/testimonials`, `/admin/testimonials/new`, `/admin/testimonials/[id]`, `/admin/leads/[id]` ; pages `[lang]` en SSG (ISR 1 h) ; 1 avertissement `metadataBase` (8.7) |
+| `pnpm test` | OK — 15 fichiers, 113 tests (59 unitaires, 54 intégration) |
+
+---
+
+## Phase 3 — Lot 3C — Finitions de l'espace admin (2026-12-23)
+
+### Préalables (avant les commits 3A / 3B)
+- `npx next typegen` : types de routes régénérés (`PageProps`, `LayoutProps`) ; alias `@/*` vers `./src/*` confirmé dans `tsconfig.json`. Aucune erreur d'import ou de type restante dans `src/app`.
+- Logo : le cadre gris venait de l'image source (marges grises de l'actif 1080 x 608). `public/images/logo.png` recadré à 1046 x 404 sur fond transparent ; `Logo` mis à jour (`width` / `height`, hauteur par défaut `h-9 sm:h-11`). Rendu vérifié : navbar, pied de page, page de connexion admin.
+- Commits distincts : `9bc57d9` (Lot 3A, état reconstitué et revalidé : 21 pages, 13 fichiers, 97 tests) puis `a5c4a36` (Lot 3B + logo : 23 pages, 15 fichiers, 113 tests). `.env` non suivi et non modifié.
+
+### Fait
+- Shell admin : logo `h-10` dans la barre latérale (au lieu de `h-8`) et `h-8` dans l'en-tête mobile (au lieu de `h-6`), composant `Logo` inchangé.
+- Tableau de bord `/admin` :
+  - cartes KPI : étiquette en petites capitales espacées avec pastille d'accent, chiffre manuscrit coloré (leads bleu, conversion émeraude, projets violet Odoo), détail sous un filet pointillé aligné en bas de carte ; « Interactions simulateur » renommé « Usage simulateur » (libellé du playbook, tient sur une ligne) ;
+  - hiérarchie : titres de section manuscrits (`Audience`, `Pipeline des leads`, `Activité récente`), sous-titres en petites capitales, totaux d'audience en chiffres manuscrits (`dl`), séparateurs pointillés entre blocs ;
+  - pipeline : total des leads, barre segmentée arrondie, cartes de statut avec effectif et part du total, soulèvement au survol neutralisé avec `prefers-reduced-motion` ; dernières demandes reliées à la fiche lead.
+- Documentation : `docs/architecture.md` (sections 13 « Retours clients et fiche lead » et 14 « Charte de l'espace admin », ligne Cas clients corrigée), statuts de `docs/agent-spec.md` et du présent journal.
+
+### Vérifications effectuées (serveur de développement, compte ADMIN de test en `.invalid`, supprimé ensuite avec ses audits)
+- `/admin` en 1440 px : 4 cartes KPI alignées, pipeline et activité lisibles ; en 390 px : en-tête mobile, cartes empilées.
+- Défaut trouvé et corrigé : le cache de l'optimiseur d'images du serveur de dev servait l'ancien logo (1080 x 608) pour une largeur donnée, mis en cache pendant la reconstitution de l'état 3A ; cache `.next/**/cache/images` vidé, logo servi en 1046 x 404. Sans effet sur un build propre.
+
+### En cours / Prochaine étape exacte
+- Lot 3C en attente de validation, non commité. Phase 3 terminée côté périmètre.
+
+### Décisions & écarts
+- Aucune nouvelle couleur : le statut « Contacté » et l'usage du simulateur gardent l'ambre déjà employé par le pipeline (cohérent avec `hl-yellow`).
+- Les tableaux internes (vues par page) gardent la typographie sans empattement pour la lisibilité des chiffres alignés.
+
+### Résultat des commandes
+| Commande | Résultat |
+| --- | --- |
+| `npx next typegen` | OK |
+| `pnpm lint` | OK, 0 avertissement |
+| `pnpm typecheck` | OK |
+| `pnpm build` | OK — 23 pages ; 1 avertissement `metadataBase` (8.7) |
+| `pnpm test` | OK — 15 fichiers, 113 tests (59 unitaires, 54 intégration) |
+
+---
+
+## Phase 3 — Ajustements UI/UX après le Lot 3C (2026-12-23)
+
+### Fait
+- **Guillemets des retours clients** : `src/components/cases/QuoteMarkBadge.tsx` (pastille blanche inclinée, SVG à deux calques décalés : guillemets `#714B67` devant, calque d'accent bleu, émeraude ou jaune derrière ; `aria-hidden`, aucun emoji), en position absolue `-top-5 left-5`. Intégré à la citation en rotation de la landing (`QuoteRotator`, à la place de l'ancien pictogramme centré) et aux cartes de `/cas-clients` (`CaseStudiesExplorer`, accent alterné ; `pt-10` et espacement vertical de grille porté à `gap-y-10` pour laisser la place à la pastille).
+- **Menu Solutions** : icônes décoratives retirées (colonnes, barre inférieure, menu mobile) ; intitulés orientés résultats en FR et EN (colonnes « ERP Odoo sur-mesure », « Flux automatisés », « Agents IA B2B », « Accompagnement » ; entrées du type « Vendre plus vite : CRM et devis », « Facturer sans ressaisie », « Leads qualifiés automatiquement »). Les ancres cibles sont inchangées.
+- **Partenaires** : l'entrée « Simulateur » de la navigation devient un menu « Partenaires » (titre manuscrit, argumentaire, bouton « Devenir partenaire ») ; même accès dans la barre inférieure du menu Solutions (à la place de « Simulateur ROI ») et dans le menu mobile. « Devenir partenaire » ouvre `DiagnosticModal` avec un message pré-rempli et la source `nav:partenaire` : la demande arrive dans les leads de l'admin. `LeadCtaButton` accepte un `onClick` facultatif (fermeture du menu).
+- **Favicon** : monogramme « K » extrait de `public/images/logo.png` (colonnes 25 à 242, détourage par la transparence), noir sur fond blanc pour rester lisible sur les onglets sombres : `src/app/icon.png` (512 px, coins arrondis), `src/app/apple-icon.png` (180 px), `public/icons/icon-192.png` et `icon-512.png`, `src/app/manifest.ts` (`/manifest.webmanifest`). Le globe affiché auparavant était l'icône par défaut du navigateur (aucun favicon déclaré).
+
+### Vérifications effectuées (serveur de développement, 1440 px)
+- `/cas-clients` et landing : pastilles entières, à cheval sur le bord des cartes, sans collision avec l'autocollant « Retour client ».
+- Menus Solutions et Partenaires ouverts : aucune icône, intitulés sur une ligne ; « Devenir partenaire » ouvre la modale avec le message pré-rempli et ferme le menu (aucune demande envoyée).
+- `<head>` : `manifest`, `icon` 512 x 512, `apple-touch-icon` 180 x 180.
+
+### Décisions & écarts
+- `overflow-hidden` : aucun conteneur de carte ne l'utilisait ; seul `overflow-x-clip` sur `<main>`, qui ne coupe pas vers le haut. L'`overflow-hidden` de la jauge de satisfaction, interne à la carte, est conservé.
+- Pas de page `/partenaires` : aucun contenu partenaire n'existe ; le parcours passe par la modale de demande existante. Une page dédiée pourra suivre si un programme partenaire est défini.
+- Le simulateur reste accessible par la section `#simulateur` de la landing, le pied de page (« Simulateur ROI ») et le CTA « Estimer mon ROI » ; `/tarification` reste dans la navigation principale.
+- Entre 1024 et 1280 px, l'entrée « Partenaires » est masquée dans la barre (comme l'était « Simulateur ») et reste accessible depuis la barre inférieure du menu Solutions.
+
+### En cours / Prochaine étape exacte
+- Ajustements en attente de validation, non commités (avec le Lot 3C).
+
+### Résultat des commandes
+| Commande | Résultat |
+| --- | --- |
+| `pnpm lint` | OK, 0 avertissement |
+| `pnpm typecheck` | OK |
+| `pnpm build` | OK — 26 routes pré-rendues (dont `/icon.png`, `/apple-icon.png`, `/manifest.webmanifest`) ; 1 avertissement `metadataBase` (8.7) |
 | `pnpm test` | OK — 15 fichiers, 113 tests (59 unitaires, 54 intégration) |
 

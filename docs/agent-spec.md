@@ -3,7 +3,7 @@
 Source : `docs/KORTEX_PHASE2_AGENT_PLAYBOOK.md`, confrontée à l'état réel du dépôt au 2026-12-23 (commit `ac6f4f4`).
 Documents de référence existants : `docs/specs.md`, `docs/architecture.md`, `docs/testing.md`.
 
-Statut : **Phase 2 validée et commitée (`d2a31a5`). Phase 3 : Lot 3A validé (i18n FR/EN, pages Cas clients et Tarification, compteur de vues) ; Lot 3B livré (retours clients en base, fiche lead), en attente de validation ; Lot 3C non démarré. Lots 3A et 3B non commités.** Spec Phase 3 : section 8. Écarts Phase 2 : sections 4.6 à 4.8.
+Statut : **Phase 2 validée et commitée (`d2a31a5`). Phase 3 : Lot 3A (i18n FR/EN, pages Cas clients et Tarification, compteur de vues) et Lot 3B (retours clients en base, fiche lead) validés et commités (`9bc57d9`, `a5c4a36`) ; Lot 3C (finitions de l'admin) livré, en attente de validation.** Spec Phase 3 : section 8. Écarts Phase 2 : sections 4.6 à 4.8.
 
 ---
 

@@ -22,6 +22,10 @@ const pipelineColors = {
   ARCHIVED: "bg-slate-300",
 } as const;
 
+const sectionTitle = "font-[family-name:var(--font-hand)] text-3xl font-bold leading-tight text-[var(--color-text)]";
+const eyebrow = "text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]";
+const figure = "font-[family-name:var(--font-hand)] font-bold leading-none";
+
 const pageLabels = {
   "/": "Accueil",
   "/cas-clients": "Cas clients",
@@ -41,7 +45,8 @@ export default async function AdminDashboardPage() {
       label: `Leads sur ${stats.periodDays} jours`,
       value: stats.leads.total,
       detail: `${stats.leads.diagnostic} diagnostic${stats.leads.diagnostic > 1 ? "s" : ""} · ${stats.leads.audit} audit${stats.leads.audit > 1 ? "s" : ""}`,
-      accent: "bg-[var(--color-blue)]",
+      dot: "bg-[var(--color-blue)]",
+      tone: "text-[var(--color-blue)]",
     },
     {
       label: "Taux de conversion",
@@ -49,19 +54,22 @@ export default async function AdminDashboardPage() {
       decimals: 1,
       suffix: " %",
       detail: `${stats.leads.qualified} lead${stats.leads.qualified > 1 ? "s" : ""} qualifié${stats.leads.qualified > 1 ? "s" : ""} sur la période`,
-      accent: "bg-[var(--color-emerald)]",
+      dot: "bg-[var(--color-emerald)]",
+      tone: "text-[var(--color-emerald)]",
     },
     {
       label: "Projets publiés",
       value: stats.projects.published,
       detail: `${stats.projects.draft} brouillon${stats.projects.draft > 1 ? "s" : ""} en préparation`,
-      accent: "bg-[var(--color-odoo)]",
+      dot: "bg-[var(--color-odoo)]",
+      tone: "text-[var(--color-odoo)]",
     },
     {
-      label: "Interactions simulateur",
+      label: "Usage simulateur",
       value: stats.analytics.simulator,
       detail: `${stats.analytics.pageViews} visite${stats.analytics.pageViews > 1 ? "s" : ""} mesurée${stats.analytics.pageViews > 1 ? "s" : ""} sur ${stats.periodDays} jours`,
-      accent: "bg-amber-400",
+      dot: "bg-amber-400",
+      tone: "text-[var(--color-text)]",
     },
   ];
 
@@ -83,14 +91,18 @@ export default async function AdminDashboardPage() {
             as="li"
             key={kpi.label}
             hover
-            className="relative overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]"
+            className="flex flex-col rounded-3xl border border-[var(--color-border)] bg-white p-5 shadow-[var(--shadow-card)]"
           >
-            <span aria-hidden="true" className={`absolute inset-x-0 top-0 h-1 ${kpi.accent}`} />
-            <p className="text-sm font-semibold text-[var(--color-text-muted)]">{kpi.label}</p>
-            <p className="mt-2 font-[family-name:var(--font-display)] text-4xl font-extrabold tracking-tight text-[var(--color-text)]">
+            <p className="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+              <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${kpi.dot}`} />
+              {kpi.label}
+            </p>
+            <p className={`mb-4 mt-4 font-[family-name:var(--font-hand)] text-5xl font-bold leading-none ${kpi.tone}`}>
               <AnimatedCounter value={kpi.value} decimals={kpi.decimals ?? 0} suffix={kpi.suffix ?? ""} />
             </p>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">{kpi.detail}</p>
+            <p className="mt-auto border-t border-dashed border-[var(--color-border)] pt-3 text-xs leading-5 text-[var(--color-text-muted)]">
+              {kpi.detail}
+            </p>
           </MotionItem>
         ))}
       </MotionReveal>
@@ -98,27 +110,27 @@ export default async function AdminDashboardPage() {
       <Card className="p-6" labelledBy="audience-title">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h2 id="audience-title" className="font-[family-name:var(--font-display)] text-lg font-bold">
+            <h2 id="audience-title" className={sectionTitle}>
               Audience sur {stats.periodDays} jours
             </h2>
             <p className="mt-1 text-xs text-[var(--color-text-muted)]">
               Visiteurs ayant accepté la mesure d&apos;audience uniquement · une vue par session et par page.
             </p>
           </div>
-          <p className="text-sm text-[var(--color-text-muted)]">
-            <span className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-text)]">
-              {stats.analytics.pageViews}
-            </span>{" "}
-            vues de pages ·{" "}
-            <span className="font-[family-name:var(--font-display)] text-2xl font-bold text-[var(--color-text)]">
-              {stats.analytics.projectViews}
-            </span>{" "}
-            vues de projets
-          </p>
+          <dl className="flex gap-6">
+            <div>
+              <dt className={eyebrow}>Vues de pages</dt>
+              <dd className={`mt-1 text-4xl text-[var(--color-odoo)] ${figure}`}>{stats.analytics.pageViews}</dd>
+            </div>
+            <div>
+              <dt className={eyebrow}>Vues de projets</dt>
+              <dd className={`mt-1 text-4xl text-[var(--color-emerald)] ${figure}`}>{stats.analytics.projectViews}</dd>
+            </div>
+          </dl>
         </div>
-        <div className="mt-5 grid gap-8 lg:grid-cols-2">
+        <div className="mt-6 grid gap-8 border-t border-dashed border-[var(--color-border)] pt-6 lg:grid-cols-2">
           <div>
-            <h3 className="text-sm font-bold text-[var(--color-text)]">Vues par page et par langue</h3>
+            <h3 className={eyebrow}>Vues par page et par langue</h3>
             <table className="mt-3 w-full text-sm">
               <thead>
                 <tr className="text-left text-xs text-[var(--color-text-muted)]">
@@ -165,7 +177,7 @@ export default async function AdminDashboardPage() {
             </p>
           </div>
           <div>
-            <h3 className="text-sm font-bold text-[var(--color-text)]">Projets les plus vus</h3>
+            <h3 className={eyebrow}>Projets les plus vus</h3>
             {stats.analytics.topProjects.length === 0 ? (
               <p className="mt-3 text-sm text-[var(--color-text-muted)]">
                 Aucune vue de projet mesurée sur la période (carte visible au moins une seconde).
@@ -198,16 +210,21 @@ export default async function AdminDashboardPage() {
 
       <div className="grid gap-6 lg:grid-cols-5">
         <Card className="p-6 lg:col-span-3" labelledBy="pipeline-title">
-          <div className="flex items-center justify-between gap-4">
-            <h2 id="pipeline-title" className="font-[family-name:var(--font-display)] text-lg font-bold">
-              Pipeline des leads
-            </h2>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <h2 id="pipeline-title" className={sectionTitle}>
+                Pipeline des leads
+              </h2>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                {pipelineTotal} lead{pipelineTotal > 1 ? "s" : ""} au total, tous statuts confondus.
+              </p>
+            </div>
             <Link href="/admin/leads" className="text-sm font-semibold text-[var(--color-odoo)] hover:underline">
               Tous les leads
             </Link>
           </div>
           <div
-            className="mt-5 flex h-3 overflow-hidden rounded-full bg-slate-100"
+            className="mt-6 flex h-3.5 gap-1 overflow-hidden rounded-full bg-slate-100"
             role="img"
             aria-label={`Répartition : ${Object.entries(stats.pipeline)
               .map(([status, count]) => `${leadStatusLabels[status as keyof typeof leadStatusLabels]} ${count}`)
@@ -219,7 +236,7 @@ export default async function AdminDashboardPage() {
                     <MotionReveal
                       key={status}
                       variant="grow"
-                      className={`origin-left ${pipelineColors[status as keyof typeof pipelineColors]}`}
+                      className={`origin-left rounded-full ${pipelineColors[status as keyof typeof pipelineColors]}`}
                       style={{ width: `${(count / pipelineTotal) * 100}%` }}
                     >
                       <span className="sr-only">{count}</span>
@@ -228,24 +245,29 @@ export default async function AdminDashboardPage() {
                 )
               : null}
           </div>
-          <ul className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {Object.entries(stats.pipeline).map(([status, count]) => (
               <li key={status}>
                 <Link
                   href={`/admin/leads?status=${status}`}
-                  className="block rounded-2xl border border-[var(--color-border)] px-3 py-2.5 transition hover:border-[var(--color-odoo)]"
+                  className="group block rounded-2xl border border-[var(--color-border)] bg-white px-3.5 py-3 transition hover:-translate-y-0.5 hover:border-[var(--color-odoo)] hover:shadow-[var(--shadow-card)] motion-reduce:hover:translate-y-0"
                 >
-                  <span className="flex items-center gap-2 text-xs font-semibold text-[var(--color-text-muted)]">
-                    <span aria-hidden="true" className={`h-2 w-2 rounded-full ${pipelineColors[status as keyof typeof pipelineColors]}`} />
+                  <span className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--color-text-muted)]">
+                    <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${pipelineColors[status as keyof typeof pipelineColors]}`} />
                     {leadStatusLabels[status as keyof typeof leadStatusLabels]}
                   </span>
-                  <span className="mt-1 block font-[family-name:var(--font-display)] text-2xl font-bold">{count}</span>
+                  <span className="mt-2 flex items-baseline justify-between gap-2">
+                    <span className={`text-4xl text-[var(--color-text)] group-hover:text-[var(--color-odoo)] ${figure}`}>{count}</span>
+                    <span className="text-xs tabular-nums text-[var(--color-text-muted)]">
+                      {pipelineTotal > 0 ? Math.round((count / pipelineTotal) * 100) : 0} %
+                    </span>
+                  </span>
                 </Link>
               </li>
             ))}
           </ul>
 
-          <h3 className="mt-7 text-sm font-bold text-[var(--color-text)]">Dernières demandes</h3>
+          <h3 className={`mt-8 border-t border-dashed border-[var(--color-border)] pt-6 ${eyebrow}`}>Dernières demandes</h3>
           {stats.recentLeads.length === 0 ? (
             <EmptyState title="Aucune demande pour l'instant">Les leads du formulaire de diagnostic apparaîtront ici.</EmptyState>
           ) : (
@@ -253,7 +275,9 @@ export default async function AdminDashboardPage() {
               {stats.recentLeads.map((lead) => (
                 <li key={lead.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold">{lead.name}</p>
+                    <Link href={`/admin/leads/${lead.id}`} className="block truncate text-sm font-semibold hover:text-[var(--color-odoo)]">
+                      {lead.name}
+                    </Link>
                     <p className="truncate text-xs text-[var(--color-text-muted)]">
                       {lead.company} · {leadTypeLabels[lead.type]} · {dateTimeFormat.format(lead.createdAt)}
                     </p>
@@ -268,7 +292,7 @@ export default async function AdminDashboardPage() {
         </Card>
 
         <Card className="p-6 lg:col-span-2" labelledBy="activity-title">
-          <h2 id="activity-title" className="font-[family-name:var(--font-display)] text-lg font-bold">
+          <h2 id="activity-title" className={sectionTitle}>
             Activité récente
           </h2>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">Extrait du journal d&apos;audit.</p>

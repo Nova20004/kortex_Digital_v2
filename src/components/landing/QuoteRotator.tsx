@@ -2,6 +2,7 @@
 
 import { motion } from "framer-motion";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { QuoteMarkBadge } from "@/components/cases/QuoteMarkBadge";
 import { Sticker } from "@/components/landing/Decor";
 import type { Locale } from "@/i18n/config";
 import { useLocale } from "@/i18n/LocaleProvider";
@@ -96,16 +97,7 @@ export function QuoteRotator({ testimonials, sticker }: { testimonials: Testimon
       }}
     >
       <figure className="relative rounded-[32px] border border-[var(--color-border)] bg-white px-6 pb-8 pt-12 text-center shadow-[0_24px_60px_rgba(15,23,42,0.08)] sm:px-10">
-        <svg
-          aria-hidden="true"
-          viewBox="0 0 48 36"
-          className="absolute left-1/2 top-0 h-10 w-12 -translate-x-1/2 -translate-y-1/2 rounded-xl bg-[var(--color-odoo)] p-2 text-white"
-        >
-          <path
-            d="M4 34V20C4 10 9 4 18 2l2 5c-5 2-7 5-7 9h7v18Zm24 0V20c0-10 5-16 14-18l2 5c-5 2-7 5-7 9h7v18Z"
-            fill="currentColor"
-          />
-        </svg>
+        <QuoteMarkBadge tone="blue" />
         <Sticker tone="yellow" rotate="rotate-6" className="absolute -right-3 -top-3">
           {sticker}
         </Sticker>

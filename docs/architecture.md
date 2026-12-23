@@ -82,7 +82,7 @@ Complète `docs/specs.md`. Stack : Next.js 16 App Router, TypeScript strict, Pri
 │   │   ├── audit.ts
 │   │   ├── consent.ts             # lecture du cookie kortex_consent
 │   │   ├── schemas.ts             # contrats Zod
-│   │   └── actions/               # auth, content, projects, leads, settings, admin-locale
+│   │   └── actions/               # auth, content, projects, testimonials, leads, settings, admin-locale
 │   └── generated/
 │       └── prisma/
 ├── tests/
@@ -391,7 +391,24 @@ Tests d'intégration : base dérivée de `DATABASE_URL` avec `?schema=kortex_tes
 - **Contenus éditables** : `SiteContent` par locale de contenu (`fr-FR`, `en-US`), repli sur `getDefaultContent(locale)` (`src/lib/content.ts`, `src/lib/content-en.ts`). Projets : `Project.translations.en`, repli champ par champ sur le français ; les projets de démonstration ont une traduction par défaut (clé : slug).
 - **Admin** : le switch FR | EN choisit la langue du contenu édité (cookie `kortex_admin_locale`) pour `/admin/content` et le lien « Voir le site public » ; la version anglaise d'un projet est un bloc du formulaire projet. L'interface admin reste en français.
 - **SEO** : `alternates` par page (canonical de la langue + `fr-FR`, `en`, `x-default` vers le français), `og:locale` par langue, image Open Graph déclarée explicitement (`ogImage` dans `src/lib/site.ts`, car un `openGraph` défini dans `[lang]` remplace l'image héritée du fichier racine), JSON-LD et FAQ localisés, `sitemap.xml` de 6 entrées avec alternates, `llms.txt` listant les pages.
-- **Cas clients** : `getTestimonials(locale, quote)` (citation éditable de la landing + exemples badgés « Exemple »), satisfaction moyenne, filtre unique (Tous / Odoo ERP / n8n & Agents IA) appliqué aux retours et aux projets (`ProjectFilters` en mode contrôlé).
+- **Cas clients** : retours publiés en base (voir section 13 ; au Lot 3A, exemples badgés « Exemple »), satisfaction moyenne, filtre unique (Tous / Odoo ERP / n8n & Agents IA) appliqué aux retours et aux projets (`ProjectFilters` en mode contrôlé).
 - **Tarification** : `src/lib/pricing.ts` (formules indicatives « à partir de », remise annuelle 15 %, outils remplaçables et coût moyen par utilisateur, temps récupéré par service, `computeSavings`, `buildProposalSummary`). Aucun achat : chaque CTA ouvre `DiagnosticModal` avec le résumé dans le message (`openModal(intent, { message, source })`).
 - **Tableau de bord** : vues par page et par langue sur 30 jours, projets les plus vus (`getDashboardStats().analytics`).
+
+## 13. Retours clients et fiche lead (Phase 3, Lot 3B)
+
+- **Modèle `Testimonial`** : auteur, rôle, entreprise, citation, satisfaction 0-100, catégorie, `translations.en` (repli champ par champ sur le français), statut `DRAFT` / `PUBLISHED`, ordre. CRUD `/admin/testimonials` (`src/server/actions/testimonials.ts`, EDITOR minimum, audit `testimonial.*`, tag `testimonials`). La migration reprend la citation `SiteContent.quote` en retour publié `landing-quote`.
+- **Lecture publique** : `getLandingData(locale).testimonials` ; sans retour publié, la citation `SiteContent.quote` de la langue sert de secours ; base injoignable, contenus par défaut. La landing fait tourner les retours dans `QuoteRotator` (pause au survol, au focus, onglet masqué ; aucune rotation automatique avec `prefers-reduced-motion`).
+- **Origine des leads** : `Lead.sourcePath`, `sourceCta`, `locale`, `roiSnapshot`, tous facultatifs. `POST /api/leads` accepte `roi` (`collaborators`, `hoursPerWeek`) ; le serveur borne les valeurs à la `RoiConfig` et recalcule le snapshot (`src/lib/roi.ts`), le client n'envoie jamais de résultat.
+- **Fiche lead** `/admin/leads/[id]` (`getLeadDetail`) : coordonnées, demande, estimation figée, origine, statut et notes (`LeadStatusForm`), historique issu de l'`AuditLog`, export CSV d'une fiche (`/api/admin/leads/export?id=`).
+
+## 14. Charte de l'espace admin (Phase 3, Lot 3C)
+
+L'admin reprend les codes du site client, sans palette ni thème propres :
+
+- **Shell** : fond `page-dots`, `<Logo />` inchangé, à `h-10` dans la barre latérale et `h-8` dans l'en-tête mobile (actif recadré 1046 x 404, sans marge ni cadre).
+- **Hiérarchie typographique** du tableau de bord (`src/app/admin/(panel)/page.tsx`) : annotation manuscrite (`--font-hand`) et titre `--font-display` avec surlignage `.hl` (`PageHeader`) ; titres de section en manuscrit (`text-3xl`) ; sous-titres et étiquettes en petites capitales espacées (`text-xs uppercase tracking-[0.12em]`, comme les étiquettes de `/tarification` et `/cas-clients`) ; chiffres clés en manuscrit, colorés par accent.
+- **Cartes KPI** : pastille et chiffre à la couleur de l'indicateur (leads `#3B82F6`, conversion `#10B981`, projets `#714B67`), détail sous un filet pointillé aligné en bas de carte.
+- **Pipeline** : barre segmentée animée (`MotionReveal variant="grow"`), une carte par statut avec effectif et part du total, lien vers la liste filtrée ; dernières demandes reliées à leur fiche.
+- Mouvements : `MotionReveal` / `MotionItem` existants ; le soulèvement des cartes de statut est neutralisé avec `prefers-reduced-motion`.
 

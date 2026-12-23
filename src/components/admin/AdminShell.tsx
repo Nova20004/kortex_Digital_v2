@@ -135,9 +135,9 @@ export function AdminShell({
 
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-72 flex-col border-r border-[var(--color-border)] bg-white/85 px-5 py-6 backdrop-blur-md lg:flex">
         <Link href="/admin" aria-label="Tableau de bord Kortex" className="self-start">
-          <Logo imgClassName="h-8" priority />
+          <Logo imgClassName="h-10" priority />
         </Link>
-        <p className="mt-1 -rotate-2 self-start font-[family-name:var(--font-hand)] text-xl font-semibold text-[var(--color-blue)]">
+        <p className="mt-2 -rotate-2 self-start font-[family-name:var(--font-hand)] text-xl font-semibold text-[var(--color-blue)]">
           espace de pilotage
         </p>
         <AdminLocaleSwitch locale={contentLocale} className="mt-6" />
@@ -160,7 +160,7 @@ export function AdminShell({
       <header className="sticky top-0 z-30 border-b border-[var(--color-border)] bg-white/90 backdrop-blur-md lg:hidden">
         <div className="flex h-16 items-center justify-between px-4">
           <Link href="/admin" aria-label="Tableau de bord Kortex">
-            <Logo imgClassName="h-6" priority />
+            <Logo imgClassName="h-8" priority />
           </Link>
           <button
             type="button"
