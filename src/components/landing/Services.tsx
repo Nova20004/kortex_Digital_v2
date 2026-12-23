@@ -1,6 +1,7 @@
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { EditorWindow, HandArrow, HandNote, StatusMark, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { LandingContent } from "@/lib/content";
 
 const details: { icon: AppIconName; tag: string; bullets: string[] }[] = [
@@ -76,12 +77,15 @@ export function Services({ data }: { data: LandingContent["services"] }) {
         <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">
           Quatre expertises, une seule équipe. Nous choisissons l&rsquo;outil le plus simple qui tient dans la durée.
         </p>
-        <div className="mt-12 grid gap-5 md:grid-cols-6">
+        <MotionReveal stagger={0.1} className="mt-12 grid gap-5 md:grid-cols-6">
           {data.cards.map((card, index) => {
             const detail = details[index % details.length];
             const wide = index === 0 || index === 3;
             return (
-              <article
+              <MotionItem
+                as="article"
+                variant={index % 2 === 0 ? "rise" : "tilt"}
+                hover
                 key={card.title}
                 className={`relative flex min-w-0 flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-7 ${
                   wide ? "md:col-span-4" : "md:col-span-2"
@@ -121,10 +125,10 @@ export function Services({ data }: { data: LandingContent["services"] }) {
                 {index === 2 ? (
                   <HandNote className="mt-auto pt-5 text-lg text-[var(--color-odoo)]">sur vos données, pas ailleurs</HandNote>
                 ) : null}
-              </article>
+              </MotionItem>
             );
           })}
-        </div>
+        </MotionReveal>
       </div>
     </section>
   );

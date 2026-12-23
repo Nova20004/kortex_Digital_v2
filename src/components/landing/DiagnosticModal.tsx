@@ -1,7 +1,9 @@
 "use client";
 
+import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
 import { useLeadModal } from "@/components/landing/LeadModalProvider";
+import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, modalBackdrop, modalPanel } from "@/lib/motion";
 
 type Submission = { status: "idle" | "sent"; email: string };
 
@@ -31,7 +33,6 @@ export function DiagnosticModal() {
 
     function onKey(event: KeyboardEvent) {
       if (event.key === "Escape") {
-        setSubmission(idle);
         closeModal();
       }
     }
@@ -46,10 +47,7 @@ export function DiagnosticModal() {
     };
   }, [open, closeModal]);
 
-  if (!open) return null;
-
   function handleClose() {
-    setSubmission(idle);
     closeModal();
   }
 
@@ -61,15 +59,23 @@ export function DiagnosticModal() {
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+    <AnimatePresence onExitComplete={() => setSubmission(idle)}>
+    {open ? (
+    <motion.div
+      key="diagnostic-modal"
+      variants={modalBackdrop}
+      initial="hidden"
+      animate="show"
+      exit="exit"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4"
       onClick={handleClose}
     >
-      <div
+      <motion.div
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        variants={modalPanel}
         onClick={(event) => event.stopPropagation()}
         className="relative grid max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-3xl border border-[var(--color-border)] bg-white shadow-[0_30px_80px_rgba(15,23,42,0.22)] lg:grid-cols-12 lg:overflow-hidden"
       >
@@ -193,9 +199,15 @@ export function DiagnosticModal() {
             {intent === "AUDIT" ? "Réserver un audit (20 min)" : "Diagnostic gratuit"}
           </h2>
 
+          <AnimatePresence mode="wait" initial={false}>
           {optimistic.status === "sent" ? (
-            <div
+            <motion.div
+              key="confirmation"
               aria-live="polite"
+              initial={{ opacity: 0, y: 16, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8 }}
+              transition={SPRING_CARD}
               className="mt-6 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900"
             >
               <p className="font-semibold">Merci, votre demande est envoyée.</p>
@@ -210,9 +222,17 @@ export function DiagnosticModal() {
                 />
                 {confirming ? "Synchronisation en cours…" : "Demande enregistrée."}
               </p>
-            </div>
+            </motion.div>
           ) : (
-            <form className="mt-5 grid gap-3.5" action={submitAction}>
+            <motion.form
+              key="form"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -12, transition: { duration: 0.18, ease: AE_SNAP } }}
+              transition={{ duration: 0.4, ease: AE_EASE }}
+              className="mt-5 grid gap-3.5"
+              action={submitAction}
+            >
               <Field id="name" label="Nom" required />
               <div className="grid gap-3.5 sm:grid-cols-2">
                 <Field id="email" label="Email" type="email" required />
@@ -240,17 +260,23 @@ export function DiagnosticModal() {
                   J&apos;accepte que Kortex Digital traite ces informations pour répondre à ma demande.
                 </span>
               </label>
-              <button
+              <motion.button
                 type="submit"
+                whileHover={{ scale: 1.02, y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                transition={SPRING_POP}
                 className="mt-1 inline-flex min-h-11 items-center justify-center rounded-full bg-[var(--color-odoo)] px-5 text-sm font-semibold text-white transition hover:bg-[var(--color-odoo-dark)]"
               >
                 Envoyer la demande
-              </button>
-            </form>
+              </motion.button>
+            </motion.form>
           )}
+          </AnimatePresence>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
+    ) : null}
+    </AnimatePresence>
   );
 }
 

@@ -1,5 +1,6 @@
-import { HandArrow, HandNote, Sticker } from "@/components/landing/Decor";
+import { HandNote, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { HighlightMark, MotionItem, MotionReveal, PulseArrow } from "@/components/ui/MotionReveal";
 import type { LandingContent } from "@/lib/content";
 
 const extras = [
@@ -18,11 +19,14 @@ export function Methodology({ data }: { data: LandingContent["methodology"] }) {
           Quatre étapes courtes, un livrable concret à chaque fois. Vous pouvez arrêter après l&rsquo;audit : il vous
           appartient.
         </p>
-        <ol className="mt-12 grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
+        <MotionReveal as="ol" stagger={0.12} className="mt-12 grid items-stretch gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-10">
           {data.steps.map((step, index) => {
             const extra = extras[index % extras.length];
             return (
-              <li
+              <MotionItem
+                as="li"
+                variant="rise"
+                hover
                 key={step.code}
                 className="relative flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 text-left shadow-[var(--shadow-card)]"
               >
@@ -42,18 +46,18 @@ export function Methodology({ data }: { data: LandingContent["methodology"] }) {
                   <span className="font-semibold text-[var(--color-text)]">Livrable :</span> {extra.deliverable}
                 </p>
                 {index < data.steps.length - 1 ? (
-                  <HandArrow
-                    variant="right"
+                  <PulseArrow
+                    index={index}
                     className="absolute -right-[38px] top-12 hidden h-5 w-9 text-[var(--color-odoo)] lg:block"
                   />
                 ) : null}
-              </li>
+              </MotionItem>
             );
           })}
-        </ol>
+        </MotionReveal>
         <p className="mt-8 text-center">
           <HandNote className="text-2xl text-[var(--color-odoo)]">
-            L&rsquo;audit de 20 min est <span className="hl hl-yellow">offert</span>
+            L&rsquo;audit de 20 min est <HighlightMark delay={0.4}>offert</HighlightMark>
           </HandNote>
         </p>
       </div>

@@ -162,77 +162,10 @@ a {
   animation: flow-dash 1.4s linear infinite;
 }
 
-@keyframes marquee {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(-50%);
-  }
-}
-
 .marquee {
   overflow: hidden;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
   mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
-}
-
-.marquee-track {
-  display: flex;
-  width: max-content;
-  animation: marquee 45s linear infinite;
-}
-
-.marquee:hover .marquee-track,
-.marquee:focus-within .marquee-track {
-  animation-play-state: paused;
-}
-
-[data-reveal] {
-  transition:
-    opacity 0.8s var(--ease-ae),
-    transform 0.9s var(--ease-ae);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-[data-reveal="rise"]:not([data-inview]) {
-  opacity: 0;
-  transform: translate3d(0, 24px, 0) scale(0.98);
-}
-
-[data-reveal="fade"]:not([data-inview]) {
-  opacity: 0;
-  transform: translate3d(0, 16px, 0);
-}
-
-[data-reveal="mask"] {
-  display: inline-block;
-  overflow: hidden;
-  padding: 0 0.12em 0.14em;
-  margin: 0 -0.12em -0.14em;
-  vertical-align: bottom;
-  transition: none;
-}
-
-.ae-mask-inner {
-  display: inline-block;
-  transition: transform 1s var(--ease-ae);
-  transition-delay: var(--reveal-delay, 0ms);
-}
-
-[data-reveal="mask"]:not([data-inview]) .ae-mask-inner {
-  transform: translate3d(0, 110%, 0);
-}
-
-.ae-draw {
-  stroke-dasharray: 1;
-  stroke-dashoffset: 0;
-  transition: stroke-dashoffset 1.2s var(--ease-ae);
-  transition-delay: calc(var(--reveal-delay, 0ms) + var(--draw-delay, 0ms));
-}
-
-[data-reveal]:not([data-inview]) .ae-draw {
-  stroke-dashoffset: 1;
 }
 
 @keyframes ae-pulse {
@@ -286,22 +219,6 @@ a {
     animation: none;
   }
 
-  [data-reveal],
-  .ae-mask-inner,
-  .ae-draw {
-    transition: none !important;
-  }
-
-  [data-reveal]:not([data-inview]),
-  [data-reveal="mask"]:not([data-inview]) .ae-mask-inner {
-    opacity: 1;
-    transform: none;
-  }
-
-  [data-reveal]:not([data-inview]) .ae-draw {
-    stroke-dashoffset: 0;
-  }
-
   .ae-pulse {
     animation: none;
     opacity: 0;
@@ -315,13 +232,6 @@ a {
   .marquee {
     -webkit-mask-image: none;
     mask-image: none;
-  }
-
-  .marquee-track {
-    width: auto;
-    animation: none;
-    flex-wrap: wrap;
-    justify-content: center;
   }
 
   .marquee-copy {

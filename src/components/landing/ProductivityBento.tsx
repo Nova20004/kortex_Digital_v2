@@ -2,7 +2,7 @@ import type { CSSProperties, ReactNode } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { HandNote, Sticker } from "@/components/landing/Decor";
 import { OneClickApproval } from "@/components/landing/OneClickApproval";
-import { MotionReveal } from "@/components/ui/MotionReveal";
+import { AnimatedCounter, DrawPath, MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import { cn } from "@/lib/utils";
 
 const speedLines = [
@@ -87,9 +87,9 @@ const chartPoints = [
 const chartLine = chartPoints.map(([x, y], i) => `${i === 0 ? "M" : "L"}${x} ${y}`).join("");
 
 const kpis = [
-  { value: "0", label: "double saisie", tone: "text-[var(--color-odoo)]" },
-  { value: "-60 %", label: "temps admin", tone: "text-emerald-600" },
-  { value: "100 %", label: "traçable", tone: "text-blue-600" },
+  { value: 0, suffix: "", label: "double saisie", tone: "text-[var(--color-odoo)]" },
+  { value: -60, suffix: " %", label: "temps admin", tone: "text-emerald-600" },
+  { value: 100, suffix: " %", label: "traçable", tone: "text-blue-600" },
 ];
 
 function withVars(vars: Record<string, string>) {
@@ -137,8 +137,8 @@ function BentoCard({
   children: ReactNode;
 }) {
   return (
-    <MotionReveal as="li" variant="rise" delay={index * 90} className={span}>
-      <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] transition duration-500 ease-[var(--ease-ae)] hover:-translate-y-1 hover:shadow-[0_26px_60px_rgba(15,23,42,0.10)]">
+    <MotionItem as="li" variant={index % 2 === 0 ? "rise" : "tilt"} hover className={span}>
+      <article className="group relative flex h-full flex-col overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] transition-shadow duration-500 ease-[var(--ease-ae)] hover:shadow-[0_26px_60px_rgba(15,23,42,0.10)]">
         <div className="flex items-start justify-between gap-3">
           <Sticker tone={tone} rotate="-rotate-2">
             {label}
@@ -155,7 +155,7 @@ function BentoCard({
         <p className="mt-1.5 text-sm leading-6 text-[var(--color-text-muted)]">{text}</p>
         <div className="mt-6 flex flex-1 flex-col">{children}</div>
       </article>
-    </MotionReveal>
+    </MotionItem>
   );
 }
 
@@ -277,15 +277,14 @@ function WorkflowVisual() {
       <div className="relative aspect-[5/3] w-full">
         <svg viewBox="0 0 100 60" className="absolute inset-0 h-full w-full" fill="none" aria-hidden="true">
           {workflowPaths.map((d, i) => (
-            <path
+            <DrawPath
               key={`base-${d}`}
               d={d}
-              pathLength={1}
               stroke="#CBD5E1"
               strokeWidth={0.6}
               strokeLinecap="round"
-              className="ae-draw"
-              style={withVars({ "--draw-delay": `${300 + i * 220}ms` })}
+              delay={0.3 + i * 0.22}
+              duration={0.9}
             />
           ))}
           {workflowPaths.map((d, i) => (
@@ -359,15 +358,14 @@ function RoiVisual() {
               avant : 40 h
             </text>
             <path d={`${chartLine}L290 100L10 100Z`} fill="url(#bento-roi-area)" />
-            <path
+            <DrawPath
               d={chartLine}
-              pathLength={1}
               stroke="#10B981"
               strokeWidth="2.5"
               strokeLinecap="round"
               strokeLinejoin="round"
-              className="ae-draw"
-              style={withVars({ "--draw-delay": "350ms" })}
+              delay={0.35}
+              duration={1.6}
             />
             <circle cx="290" cy="68" r="4" fill="#fff" stroke="#10B981" strokeWidth="2.5" />
           </svg>
@@ -384,7 +382,7 @@ function RoiVisual() {
             >
               <dt className="sr-only">{kpi.label}</dt>
               <dd className={cn("font-[family-name:var(--font-display)] text-lg font-extrabold sm:text-2xl", kpi.tone)}>
-                {kpi.value}
+                <AnimatedCounter value={kpi.value} suffix={kpi.suffix} duration={1.4} />
               </dd>
               <dd className="mt-0.5 text-[10px] font-medium text-slate-500 sm:text-xs">{kpi.label}</dd>
             </div>
@@ -408,15 +406,14 @@ export function ProductivityBento() {
             aria-hidden="true"
           >
             {speedLines.map((line) => (
-              <path
+              <DrawPath
                 key={line.d}
                 d={line.d}
-                pathLength={1}
                 stroke={line.color}
                 strokeWidth={line.width}
                 strokeLinecap="round"
-                className="ae-draw"
-                style={withVars({ "--draw-delay": `${line.delay}ms` })}
+                delay={line.delay / 1000}
+                duration={0.9}
               />
             ))}
           </svg>
@@ -425,9 +422,11 @@ export function ProductivityBento() {
             id="productivite-title"
             className="relative font-[family-name:var(--font-hand)] text-5xl font-bold leading-[0.98] text-[var(--color-text)] sm:text-6xl lg:text-[74px]"
           >
-            <MotionReveal variant="mask">Optimisé pour la</MotionReveal>{" "}
+            <MotionReveal as="span" variant="mask" className="inline-block">
+              Optimisé pour la
+            </MotionReveal>{" "}
             <span className="relative inline-block">
-              <MotionReveal variant="mask" delay={120}>
+              <MotionReveal as="span" variant="mask" delay={120} className="inline-block">
                 productivité
               </MotionReveal>
               <svg
@@ -437,14 +436,12 @@ export function ProductivityBento() {
                 fill="none"
                 aria-hidden="true"
               >
-                <path
+                <DrawPath
                   d="M4 9C50 3 120 3 196 8"
-                  pathLength={1}
                   stroke="#F59E0B"
                   strokeWidth="5"
                   strokeLinecap="round"
-                  className="ae-draw"
-                  style={withVars({ "--draw-delay": "650ms" })}
+                  delay={0.65}
                 />
               </svg>
             </span>
@@ -455,7 +452,7 @@ export function ProductivityBento() {
           </p>
         </MotionReveal>
 
-        <ul className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <MotionReveal as="ul" stagger={0.09} className="mt-12 grid grid-cols-1 gap-6 lg:grid-cols-12">
           <BentoCard
             index={0}
             span="lg:col-span-7"
@@ -498,7 +495,7 @@ export function ProductivityBento() {
           >
             <RoiVisual />
           </BentoCard>
-        </ul>
+        </MotionReveal>
       </div>
     </section>
   );

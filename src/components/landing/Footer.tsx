@@ -1,4 +1,9 @@
+"use client";
+
+import { motion } from "framer-motion";
+import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import { Logo } from "@/components/ui/Logo";
+import { SPRING_POP } from "@/lib/motion";
 import type { LandingContent } from "@/lib/content";
 
 const columns = [
@@ -66,10 +71,14 @@ function WatermarkGroup({ hidden = false }: { hidden?: boolean }) {
 }
 
 export function Footer({ footer }: { footer: LandingContent["footer"] }) {
+  function openCookiePreferences() {
+    window.dispatchEvent(new CustomEvent("kortex:consent-open"));
+  }
+
   return (
-    <footer className="relative overflow-hidden border-t border-[var(--color-border)] bg-transparent px-4 pb-28 pt-16 sm:pb-36">
-      <div className="relative mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
-        <div>
+    <footer className="relative overflow-hidden border-t border-[var(--color-border)] bg-transparent px-4 pb-32 pt-16 sm:pb-40">
+      <MotionReveal stagger={0.08} className="relative mx-auto grid max-w-6xl gap-10 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+        <MotionItem variant="fade">
           <Logo />
           <p className="mt-4 max-w-xs text-sm leading-6 text-[var(--color-text-muted)]">
             {footer.tagline}
@@ -86,49 +95,71 @@ export function Footer({ footer }: { footer: LandingContent["footer"] }) {
 
           <div className="mt-5 flex items-center gap-2.5">
             {socials.map((social) => (
-              <a
+              <motion.a
                 key={social.name}
                 href={social.href}
                 target="_blank"
                 rel="noreferrer"
                 aria-label={social.name}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-slate-700 shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition hover:-translate-y-0.5 hover:border-[var(--color-odoo)]/40 hover:text-[var(--color-odoo)]"
+                whileHover={{ y: -4, rotate: -6, scale: 1.08 }}
+                whileTap={{ scale: 0.9, rotate: 0 }}
+                transition={SPRING_POP}
+                className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--color-border)] bg-white text-slate-700 shadow-[0_4px_12px_rgba(15,23,42,0.04)] transition-colors hover:border-[var(--color-odoo)]/40 hover:text-[var(--color-odoo)]"
               >
                 <svg viewBox="0 0 24 24" className="h-4 w-4 fill-current" aria-hidden="true">
                   <path d={social.path} />
                 </svg>
-              </a>
+              </motion.a>
             ))}
           </div>
-        </div>
+        </MotionItem>
 
         {columns.map((column) => (
-          <nav key={column.title} aria-label={column.title}>
-            <p className="font-[family-name:var(--font-display)] text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--color-text)]">
-              {column.title}
-            </p>
-            <ul className="mt-3.5 space-y-2.5 text-sm text-[var(--color-text-muted)]">
-              {column.links.map((link) => (
-                <li key={link.label}>
-                  <a href={link.href} className="transition hover:text-[var(--color-odoo)]">
-                    {link.label}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </nav>
+          <MotionItem key={column.title} variant="fade">
+            <nav aria-label={column.title}>
+              <p className="font-[family-name:var(--font-display)] text-xs font-extrabold uppercase tracking-[0.14em] text-[var(--color-text)]">
+                {column.title}
+              </p>
+              <ul className="mt-3.5 space-y-2.5 text-sm text-[var(--color-text-muted)]">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    <motion.a
+                      href={link.href}
+                      whileHover={{ x: 4 }}
+                      whileTap={{ scale: 0.97 }}
+                      transition={SPRING_POP}
+                      className="inline-block transition-colors hover:text-[var(--color-odoo)]"
+                    >
+                      {link.label}
+                    </motion.a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </MotionItem>
         ))}
+      </MotionReveal>
+
+      <div className="relative mx-auto mt-12 flex max-w-6xl flex-wrap items-center justify-between gap-4 border-t border-[var(--color-border)] pt-6 text-xs text-[var(--color-text-muted)]">
+        <p>{footer.legal}</p>
+        <button
+          type="button"
+          onClick={openCookiePreferences}
+          className="underline decoration-[var(--color-border)] underline-offset-4 transition hover:text-[var(--color-odoo)]"
+        >
+          Gérer les cookies
+        </button>
       </div>
 
-      <p className="relative mx-auto mt-12 max-w-6xl border-t border-[var(--color-border)] pt-6 text-xs text-[var(--color-text-muted)]">
-        {footer.legal}
-      </p>
-
       <div aria-hidden="true" className="marquee pointer-events-none absolute inset-x-0 bottom-2">
-        <div className="marquee-track">
+        <motion.div
+          className="flex w-max will-change-transform"
+          animate={{ x: ["0%", "-50%"] }}
+          transition={{ duration: 48, ease: "linear", repeat: Infinity }}
+        >
           <WatermarkGroup />
           <WatermarkGroup hidden />
-        </div>
+        </motion.div>
       </div>
     </footer>
   );

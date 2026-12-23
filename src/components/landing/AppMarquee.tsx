@@ -1,83 +1,136 @@
-import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
-import { HandNote } from "@/components/landing/Decor";
+"use client";
 
-const apps: { name: string; icon: AppIconName }[] = [
-  { name: "CRM", icon: "crm" },
-  { name: "Ventes", icon: "sales" },
-  { name: "Stocks", icon: "stock" },
-  { name: "Achats", icon: "purchase" },
-  { name: "Fabrication", icon: "manufacturing" },
-  { name: "Facturation", icon: "invoice" },
-  { name: "Comptabilité", icon: "accounting" },
-  { name: "n8n / Make", icon: "workflow" },
-  { name: "Agents IA", icon: "agent" },
-  { name: "WhatsApp", icon: "whatsapp" },
-  { name: "Assistance", icon: "helpdesk" },
-  { name: "Site Web", icon: "website" },
-  { name: "Reporting", icon: "reporting" },
+import {
+  motion,
+  useAnimationFrame,
+  useMotionValue,
+  useReducedMotion,
+  useSpring,
+  type Variants,
+} from "framer-motion";
+import { useEffect, useRef } from "react";
+import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
+import { HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
+import { SPRING_CARD, SPRING_POP } from "@/lib/motion";
+
+const PIXELS_PER_SECOND = 34;
+
+const apps: { label: string; icon: AppIconName; glow: string }[] = [
+  { label: "Fabrication", icon: "manufacturing", glow: "rgba(1,126,132,0.22)" },
+  { label: "Facturation", icon: "invoice", glow: "rgba(1,126,132,0.22)" },
+  { label: "Comptabilité", icon: "accounting", glow: "rgba(1,126,132,0.22)" },
+  { label: "n8n / Make", icon: "workflow", glow: "rgba(228,110,120,0.24)" },
+  { label: "Agents IA", icon: "agent", glow: "rgba(59,130,246,0.24)" },
+  { label: "WhatsApp", icon: "whatsapp", glow: "rgba(16,185,129,0.24)" },
+  { label: "Assistance", icon: "helpdesk", glow: "rgba(113,75,103,0.24)" },
+  { label: "Site Web", icon: "website", glow: "rgba(15,23,42,0.16)" },
 ];
 
-const ARCH_PATH = "M0 100 C 240 0, 960 0, 1200 100";
+const card: Variants = {
+  rest: { y: 0, boxShadow: "0 8px 24px rgba(15,23,42,0.04)" },
+  hover: (glow: string) => ({ y: -6, boxShadow: `0 18px 36px ${glow}`, transition: SPRING_CARD }),
+};
 
-function AppGroup({ hidden = false }: { hidden?: boolean }) {
+const icon: Variants = {
+  rest: { scale: 1, rotate: 0 },
+  hover: { scale: 1.12, rotate: -6, transition: SPRING_POP },
+};
+
+function AppRow({ hidden = false }: { hidden?: boolean }) {
   return (
-    <ul
-      aria-hidden={hidden || undefined}
-      className={`flex shrink-0 items-center gap-4 pr-4 sm:gap-6 sm:pr-6 ${hidden ? "marquee-copy" : ""}`}
-    >
+    <div aria-hidden={hidden || undefined} className="flex shrink-0 items-center gap-3.5 pr-3.5">
       {apps.map((app) => (
-        <li key={app.name} className="group">
-          <div className="flex w-24 flex-col items-center gap-2 transition-transform duration-300 ease-out group-hover:scale-110 sm:w-28">
-            <span className="flex h-16 w-16 items-center justify-center rounded-2xl border border-slate-900/15 bg-white text-slate-900 shadow-[0_6px_16px_rgba(15,23,42,0.06)] transition-all duration-300 group-hover:border-slate-900/40 group-hover:shadow-[0_12px_28px_rgba(15,23,42,0.14)] sm:h-[72px] sm:w-[72px]">
-              <AppIcon
-                name={app.icon}
-                className="h-8 w-8 text-[#0f172a] transition-transform duration-300 group-hover:scale-105 sm:h-9 sm:w-9"
-              />
-            </span>
-            <span className="text-sm font-semibold text-slate-900">{app.name}</span>
-          </div>
-        </li>
+        <motion.div
+          key={`${hidden ? "dup-" : ""}${app.label}`}
+          custom={app.glow}
+          variants={card}
+          initial="rest"
+          animate="rest"
+          whileHover="hover"
+          className="flex min-w-[132px] flex-col items-center gap-2.5 rounded-2xl border border-[var(--color-border)] bg-white/90 px-4 py-3.5 backdrop-blur-sm"
+        >
+          <motion.span
+            variants={icon}
+            className="flex h-11 w-11 items-center justify-center rounded-xl border border-slate-100 bg-[var(--color-bg-subtle)]"
+          >
+            <AppIcon name={app.icon} className="h-6 w-6" />
+          </motion.span>
+          <span className="whitespace-nowrap text-xs font-semibold text-[var(--color-text)]">{app.label}</span>
+        </motion.div>
       ))}
-    </ul>
+    </div>
   );
 }
 
 export function AppMarquee() {
+  const reduce = useReducedMotion();
+  const trackRef = useRef<HTMLDivElement>(null);
+  const loopWidth = useRef(0);
+  const x = useMotionValue(0);
+  const speed = useSpring(1, { stiffness: 60, damping: 18 });
+
+  useEffect(() => {
+    const track = trackRef.current;
+    if (!track) return;
+    const measure = () => {
+      loopWidth.current = track.scrollWidth / 2;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(track);
+    return () => observer.disconnect();
+  }, []);
+
+  useAnimationFrame((_, delta) => {
+    if (reduce || !loopWidth.current) return;
+    let next = x.get() - (PIXELS_PER_SECOND * delta * speed.get()) / 1000;
+    if (next <= -loopWidth.current) next += loopWidth.current;
+    x.set(next);
+  });
+
+  const slowDown = () => speed.set(0);
+  const resume = () => speed.set(1);
+
   return (
-    <section id="modules" aria-labelledby="modules-title" className="px-4 pb-20 sm:px-6">
-      <div className="mx-auto max-w-6xl">
-        <svg aria-hidden="true" className="block h-12 w-full sm:h-16 lg:h-20" viewBox="0 0 1200 100" preserveAspectRatio="none">
-          <path d={`${ARCH_PATH} Z`} fill="var(--color-bg-subtle)" />
-          <path d={ARCH_PATH} fill="none" stroke="var(--color-border)" strokeWidth="1" vectorEffect="non-scaling-stroke" />
-        </svg>
-        <div className="-mt-px overflow-hidden rounded-b-[32px] border-x border-b border-[var(--color-border)] bg-[var(--color-bg-subtle)] pb-8 pt-2">
-          <h2 id="modules-title" className="px-4 text-center">
-            <HandNote className="text-2xl text-[var(--color-text-muted)]">
-              Vos apps Odoo et vos outils,{" "}
-              <span className="hl hl-blue text-[var(--color-text)]">enfin connectés</span>
-            </HandNote>
-          </h2>
-          <div className="relative mt-6 py-3">
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-10 w-12 bg-gradient-to-r from-[var(--color-bg-subtle)] to-transparent sm:w-20"
-            />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 right-0 z-10 w-12 bg-gradient-to-l from-[var(--color-bg-subtle)] to-transparent sm:w-20"
-            />
-            <div className="marquee">
-              <div className="marquee-track">
-                <AppGroup />
-                <AppGroup hidden />
-              </div>
+    <section aria-label="Écosystème connecté" className="relative mx-auto mt-10 max-w-6xl px-4 sm:px-6">
+      <MotionReveal
+        variant="rise"
+        className="rounded-3xl border border-[var(--color-border)] bg-white/60 px-4 py-8 backdrop-blur-xs sm:px-8 sm:py-10"
+      >
+        <p className="text-center font-[family-name:var(--font-hand)] text-3xl font-bold text-[var(--color-text)] sm:text-4xl">
+          Vos apps Odoo et vos outils,{" "}
+          <HighlightMark tone="blue" delay={0.5} className="px-2">
+            enfin connectés
+          </HighlightMark>
+        </p>
+
+        <div
+          className="relative mt-7 overflow-hidden py-3"
+          style={{
+            WebkitMaskImage: "linear-gradient(to right, transparent, black 8%, black 92%, transparent)",
+            maskImage: "linear-gradient(to right, transparent, black 8%, black 92%, transparent)",
+          }}
+          onMouseEnter={slowDown}
+          onMouseLeave={resume}
+          onFocus={slowDown}
+          onBlur={resume}
+        >
+          {reduce ? (
+            <div className="flex flex-wrap justify-center">
+              <AppRow />
             </div>
-          </div>
-          <p className="mt-4 px-4 text-center text-xs text-[var(--color-text-muted)]">
-            Applications Odoo, plus de 400 connecteurs n8n et vos API métier.
-          </p>
+          ) : (
+            <motion.div ref={trackRef} className="flex w-max will-change-transform" style={{ x }}>
+              <AppRow />
+              <AppRow hidden />
+            </motion.div>
+          )}
         </div>
-      </div>
+
+        <p className="mt-6 text-center text-xs font-medium tracking-wide text-[var(--color-text-muted)] sm:text-sm">
+          Applications Odoo, plus de 400 connecteurs n8n / Make et vos API métier — sans double saisie.
+        </p>
+      </MotionReveal>
     </section>
   );
 }

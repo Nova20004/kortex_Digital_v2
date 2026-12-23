@@ -1,13 +1,27 @@
 "use client";
 
+import { AnimatePresence, LayoutGroup, motion, type Variants } from "framer-motion";
 import Image from "next/image";
 import { useMemo, useState } from "react";
+import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP } from "@/lib/motion";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { Sticker } from "@/components/landing/Decor";
 import { ProjectPreview } from "@/components/landing/ProjectPreview";
 import type { LandingProject, ProjectCategory } from "@/lib/content";
 
 type Filter = "ALL" | ProjectCategory;
+
+const cardMotion: Variants = {
+  hidden: { opacity: 0, y: 24, scale: 0.96 },
+  show: { opacity: 1, y: 0, scale: 1, transition: { ...SPRING_CARD, opacity: { duration: 0.4, ease: AE_EASE } } },
+  exit: { opacity: 0, scale: 0.94, y: 12, transition: { duration: 0.22, ease: AE_SNAP } },
+  hover: { y: -6, transition: SPRING_CARD },
+};
+
+const previewZoom: Variants = {
+  show: { scale: 1, transition: { duration: 0.6, ease: AE_EASE } },
+  hover: { scale: 1.035, transition: { duration: 0.6, ease: AE_EASE } },
+};
 
 const PLACEHOLDER_PREFIX = "/images/projects/";
 
@@ -40,42 +54,66 @@ export function ProjectFilters({ projects }: { projects: LandingProject[] }) {
 
   return (
     <div>
-      <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Filtrer les cas clients">
-        {filters.map((item) => (
-          <button
-            key={item.id}
-            type="button"
-            aria-pressed={filter === item.id}
-            onClick={() => setFilter(item.id)}
-            className={`min-h-11 rounded-full px-4 text-sm font-semibold transition-colors ${
-              filter === item.id
-                ? "bg-[var(--color-odoo)] text-white"
-                : "border border-[var(--color-border)] bg-white text-[var(--color-text)] hover:border-[var(--color-odoo)]"
-            }`}
-          >
-            {item.label}
-          </button>
-        ))}
-      </div>
+      <LayoutGroup id="project-filters">
+        <div className="flex flex-wrap justify-center gap-2" role="group" aria-label="Filtrer les cas clients">
+          {filters.map((item) => {
+            const active = filter === item.id;
+            return (
+              <motion.button
+                key={item.id}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setFilter(item.id)}
+                whileTap={{ scale: 0.95 }}
+                transition={SPRING_POP}
+                className={`relative min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
+                  active
+                    ? "border-transparent text-white"
+                    : "border-[var(--color-border)] bg-white text-[var(--color-text)] hover:border-[var(--color-odoo)]"
+                }`}
+              >
+                {active ? (
+                  <motion.span
+                    layoutId="project-filter-pill"
+                    aria-hidden="true"
+                    className="absolute inset-0 rounded-full bg-[var(--color-odoo)]"
+                    transition={SPRING_CARD}
+                  />
+                ) : null}
+                <span className="relative">{item.label}</span>
+              </motion.button>
+            );
+          })}
+        </div>
+      </LayoutGroup>
 
-      <ul className="mt-10 grid gap-6 md:grid-cols-2">
+      <motion.ul layout className="mt-10 grid gap-6 md:grid-cols-2">
+        <AnimatePresence mode="popLayout" initial={false}>
         {visible.map((project, index) => (
-          <li
+          <motion.li
+            layout
             key={project.id}
+            variants={cardMotion}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            whileHover="hover"
             className="group flex flex-col overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-card)]"
           >
             <div className="relative overflow-hidden border-b border-[var(--color-border)]">
-              {project.coverImage.startsWith(PLACEHOLDER_PREFIX) ? (
-                <ProjectPreview project={project} />
-              ) : (
-                <Image
-                  src={project.coverImage}
-                  alt={`Illustration du cas ${project.title}`}
-                  width={960}
-                  height={600}
-                  className="h-60 w-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                />
-              )}
+              <motion.div variants={previewZoom} className="origin-bottom">
+                {project.coverImage.startsWith(PLACEHOLDER_PREFIX) ? (
+                  <ProjectPreview project={project} />
+                ) : (
+                  <Image
+                    src={project.coverImage}
+                    alt={`Illustration du cas ${project.title}`}
+                    width={960}
+                    height={600}
+                    className="h-60 w-full object-cover"
+                  />
+                )}
+              </motion.div>
             </div>
             <div className="flex flex-1 flex-col p-6">
               <Sticker
@@ -109,9 +147,10 @@ export function ProjectFilters({ projects }: { projects: LandingProject[] }) {
                 ))}
               </dl>
             </div>
-          </li>
+          </motion.li>
         ))}
-      </ul>
+        </AnimatePresence>
+      </motion.ul>
     </div>
   );
 }

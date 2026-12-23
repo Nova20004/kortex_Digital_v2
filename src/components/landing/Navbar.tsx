@@ -1,11 +1,29 @@
 "use client";
 
-import { useEffect, useId, useRef, useState } from "react";
+import { AnimatePresence, LayoutGroup, motion, type Variants } from "framer-motion";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { LeadCtaButton } from "@/components/landing/LeadCtaButton";
 import { Logo } from "@/components/ui/Logo";
+import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, makeStagger } from "@/lib/motion";
 
 type MenuId = "solutions" | "methode";
+
+const dropdown: Variants = {
+  hidden: { opacity: 0, y: -10, scale: 0.98 },
+  show: {
+    opacity: 1,
+    y: 0,
+    scale: 1,
+    transition: { duration: 0.35, ease: AE_EASE, staggerChildren: 0.04, delayChildren: 0.05 },
+  },
+  exit: { opacity: 0, y: -6, scale: 0.98, transition: { duration: 0.18, ease: AE_SNAP } },
+};
+
+const dropdownItem: Variants = {
+  hidden: { opacity: 0, y: 8 },
+  show: { opacity: 1, y: 0, transition: { duration: 0.4, ease: AE_EASE } },
+};
 
 const solutionColumns: {
   title: string;
@@ -64,6 +82,7 @@ const methodSteps = [
 export function Navbar() {
   const [openMenu, setOpenMenu] = useState<MenuId | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [hovered, setHovered] = useState<string | null>(null);
   const headerRef = useRef<HTMLElement>(null);
   const solutionsId = useId();
   const methodeId = useId();
@@ -94,97 +113,148 @@ export function Navbar() {
     setMobileOpen(false);
   };
 
+  const indicator = hovered ?? openMenu;
+
   return (
-    <header
+    <motion.header
       ref={headerRef}
       className="sticky top-3 z-40 px-4 sm:px-6"
+      initial={{ y: -28, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={{ duration: 0.8, ease: AE_EASE }}
     >
       <div className="relative mx-auto max-w-6xl">
         <nav
           aria-label="Navigation principale"
           className="flex h-16 items-center justify-between gap-6 rounded-full border border-[var(--color-border)] bg-white/90 px-4 shadow-[var(--shadow-card)] backdrop-blur-md sm:px-6"
         >
-          <a href="#hero" className="shrink-0" onClick={closeAll}>
+          <motion.a
+            href="#hero"
+            className="shrink-0"
+            onClick={closeAll}
+            whileHover={{ scale: 1.03 }}
+            whileTap={{ scale: 0.97 }}
+            transition={SPRING_POP}
+          >
             <Logo />
-          </a>
+          </motion.a>
 
           <div className="flex items-center gap-1 sm:gap-2">
-            <div className="hidden items-center gap-1 text-sm font-medium text-slate-700 lg:flex">
-              <MenuButton
-                label="Solutions"
-                open={openMenu === "solutions"}
-                controls={solutionsId}
-                onClick={() => toggle("solutions")}
-              />
-              <div className="relative">
-                <MenuButton
-                  label="Méthode"
-                  open={openMenu === "methode"}
-                  controls={methodeId}
-                  onClick={() => toggle("methode")}
-                />
-                {openMenu === "methode" ? (
-                  <div
-                    id={methodeId}
-                    className="absolute right-0 top-[calc(100%+14px)] w-80 rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-[var(--shadow-card)]"
-                  >
-                    {methodSteps.map((step) => (
-                      <a
-                        key={step.code}
-                        href="#methode"
-                        onClick={closeAll}
-                        className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--color-bg-subtle)]"
+            <LayoutGroup id="navbar">
+              <div
+                className="hidden items-center gap-1 text-sm font-medium text-slate-700 lg:flex"
+                onMouseLeave={() => setHovered(null)}
+              >
+                <NavSlot id="solutions" active={indicator === "solutions"} onHover={setHovered}>
+                  <MenuButton
+                    label="Solutions"
+                    open={openMenu === "solutions"}
+                    controls={solutionsId}
+                    onClick={() => toggle("solutions")}
+                  />
+                </NavSlot>
+                <NavSlot id="methode" active={indicator === "methode"} onHover={setHovered}>
+                  <MenuButton
+                    label="Méthode"
+                    open={openMenu === "methode"}
+                    controls={methodeId}
+                    onClick={() => toggle("methode")}
+                  />
+                  <AnimatePresence>
+                    {openMenu === "methode" ? (
+                      <motion.div
+                        key="methode"
+                        id={methodeId}
+                        variants={dropdown}
+                        initial="hidden"
+                        animate="show"
+                        exit="exit"
+                        className="absolute right-0 top-[calc(100%+14px)] w-80 origin-top-right rounded-2xl border border-[var(--color-border)] bg-white p-2 shadow-[var(--shadow-card)]"
                       >
-                        <span className="font-[family-name:var(--font-hand)] text-2xl font-bold leading-none text-[var(--color-odoo)]">
-                          {step.code}
-                        </span>
-                        <span>
-                          <span className="block font-semibold text-[var(--color-text)]">{step.label}</span>
-                          <span className="block text-xs text-[var(--color-text-muted)]">{step.text}</span>
-                        </span>
-                      </a>
-                    ))}
-                  </div>
-                ) : null}
+                        {methodSteps.map((step) => (
+                          <motion.a
+                            key={step.code}
+                            href="#methode"
+                            onClick={closeAll}
+                            variants={dropdownItem}
+                            className="flex items-start gap-3 rounded-xl px-3 py-2.5 hover:bg-[var(--color-bg-subtle)]"
+                          >
+                            <span className="font-[family-name:var(--font-hand)] text-2xl font-bold leading-none text-[var(--color-odoo)]">
+                              {step.code}
+                            </span>
+                            <span>
+                              <span className="block font-semibold text-[var(--color-text)]">{step.label}</span>
+                              <span className="block text-xs text-[var(--color-text-muted)]">{step.text}</span>
+                            </span>
+                          </motion.a>
+                        ))}
+                      </motion.div>
+                    ) : null}
+                  </AnimatePresence>
+                </NavSlot>
+                <NavSlot id="cas-clients" active={indicator === "cas-clients"} onHover={setHovered}>
+                  <a href="#cas-clients" className="relative block rounded-lg px-3 py-2 hover:text-[var(--color-odoo)]">
+                    Cas clients
+                  </a>
+                </NavSlot>
+                <NavSlot id="simulateur" active={indicator === "simulateur"} onHover={setHovered}>
+                  <a href="#simulateur" className="relative block rounded-lg px-3 py-2 hover:text-[var(--color-odoo)]">
+                    Simulateur
+                  </a>
+                </NavSlot>
               </div>
-              <a href="#cas-clients" className="rounded-lg px-3 py-2 hover:text-[var(--color-odoo)]">
-                Cas clients
-              </a>
-              <a href="#simulateur" className="rounded-lg px-3 py-2 hover:text-[var(--color-odoo)]">
-                Simulateur
-              </a>
-            </div>
+            </LayoutGroup>
 
             <div className="hidden sm:block lg:ml-3">
               <LeadCtaButton intent="DIAGNOSTIC" variant="nav" className="whitespace-nowrap">
                 Diagnostic gratuit
               </LeadCtaButton>
             </div>
-            <button
+            <motion.button
               type="button"
               className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-full border border-[var(--color-border)] bg-white lg:hidden"
               aria-expanded={mobileOpen}
               aria-controls="mobile-nav"
               onClick={() => setMobileOpen((value) => !value)}
+              whileTap={{ scale: 0.92 }}
+              transition={SPRING_POP}
             >
               <span className="sr-only">{mobileOpen ? "Fermer le menu" : "Ouvrir le menu"}</span>
-              <span aria-hidden="true" className="flex flex-col gap-1.5">
-                <span className="block h-0.5 w-4 bg-[var(--color-text)]" />
-                <span className="block h-0.5 w-4 bg-[var(--color-text)]" />
-                <span className="block h-0.5 w-4 bg-[var(--color-text)]" />
+              <span aria-hidden="true" className="relative flex h-3.5 w-4 flex-col justify-between">
+                <motion.span
+                  className="block h-0.5 w-4 origin-center bg-[var(--color-text)]"
+                  animate={mobileOpen ? { y: 6, rotate: 45 } : { y: 0, rotate: 0 }}
+                  transition={SPRING_POP}
+                />
+                <motion.span
+                  className="block h-0.5 w-4 bg-[var(--color-text)]"
+                  animate={mobileOpen ? { opacity: 0, scaleX: 0.2 } : { opacity: 1, scaleX: 1 }}
+                  transition={{ duration: 0.2 }}
+                />
+                <motion.span
+                  className="block h-0.5 w-4 origin-center bg-[var(--color-text)]"
+                  animate={mobileOpen ? { y: -6, rotate: -45 } : { y: 0, rotate: 0 }}
+                  transition={SPRING_POP}
+                />
               </span>
-            </button>
+            </motion.button>
           </div>
         </nav>
 
+        <AnimatePresence>
         {openMenu === "solutions" ? (
-          <div
+          <motion.div
+            key="solutions"
             id={solutionsId}
-            className="absolute inset-x-0 top-[calc(100%+12px)] hidden overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[0_24px_40px_rgba(15,23,42,0.12)] lg:block"
+            variants={dropdown}
+            initial="hidden"
+            animate="show"
+            exit="exit"
+            className="absolute inset-x-0 top-[calc(100%+12px)] hidden origin-top overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[0_24px_40px_rgba(15,23,42,0.12)] lg:block"
           >
             <div className="grid grid-cols-4 gap-8 px-6 py-8">
               {solutionColumns.map((column) => (
-                <div key={column.title}>
+                <motion.div key={column.title} variants={dropdownItem}>
                   <p
                     className={`border-b border-[var(--color-border)] pb-2 font-[family-name:var(--font-display)] text-sm font-bold uppercase tracking-wide ${column.color}`}
                   >
@@ -207,7 +277,7 @@ export function Navbar() {
                       </li>
                     ))}
                   </ul>
-                </div>
+                </motion.div>
               ))}
             </div>
             <div className="border-t border-[var(--color-border)] bg-slate-50/80">
@@ -226,16 +296,29 @@ export function Navbar() {
                 </a>
               </div>
             </div>
-          </div>
+          </motion.div>
         ) : null}
+        </AnimatePresence>
 
+        <AnimatePresence>
         {mobileOpen ? (
-          <div
+          <motion.div
+            key="mobile-nav"
             id="mobile-nav"
-            className="mt-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-3xl border border-[var(--color-border)] bg-white px-4 pb-6 pt-4 shadow-[var(--shadow-card)] lg:hidden"
+            initial={{ height: 0, opacity: 0, y: -8 }}
+            animate={{ height: "auto", opacity: 1, y: 0 }}
+            exit={{ height: 0, opacity: 0, y: -8 }}
+            transition={{ duration: 0.45, ease: AE_EASE }}
+            className="mt-2 overflow-hidden rounded-3xl border border-[var(--color-border)] bg-white shadow-[var(--shadow-card)] lg:hidden"
+          >
+          <motion.div
+            variants={makeStagger(0.05, 0.08)}
+            initial="hidden"
+            animate="show"
+            className="max-h-[calc(100vh-5.5rem)] overflow-y-auto px-4 pb-6 pt-4"
           >
             {solutionColumns.map((column) => (
-              <div key={column.title} className="mb-4">
+              <motion.div key={column.title} variants={dropdownItem} className="mb-4">
                 <p className={`text-xs font-bold uppercase tracking-wide ${column.color}`}>{column.title}</p>
                 <ul className="mt-2 grid grid-cols-2 gap-1">
                   {column.items.map((item) => (
@@ -247,9 +330,9 @@ export function Navbar() {
                     </li>
                   ))}
                 </ul>
-              </div>
+              </motion.div>
             ))}
-            <div className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4 text-sm font-medium">
+            <motion.div variants={dropdownItem} className="flex flex-col gap-2 border-t border-[var(--color-border)] pt-4 text-sm font-medium">
               <a href="#methode" onClick={closeAll}>
                 Méthode
               </a>
@@ -262,11 +345,39 @@ export function Navbar() {
               <LeadCtaButton intent="DIAGNOSTIC" variant="nav" className="mt-2">
                 Diagnostic gratuit
               </LeadCtaButton>
-            </div>
-          </div>
+            </motion.div>
+          </motion.div>
+          </motion.div>
         ) : null}
+        </AnimatePresence>
       </div>
-    </header>
+    </motion.header>
+  );
+}
+
+function NavSlot({
+  id,
+  active,
+  onHover,
+  children,
+}: {
+  id: string;
+  active: boolean;
+  onHover: (id: string) => void;
+  children: ReactNode;
+}) {
+  return (
+    <div className="relative" onMouseEnter={() => onHover(id)}>
+      {active ? (
+        <motion.span
+          layoutId="nav-indicator"
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 rounded-lg bg-[#f6eef4]"
+          transition={SPRING_CARD}
+        />
+      ) : null}
+      {children}
+    </div>
   );
 }
 

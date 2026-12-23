@@ -1,6 +1,7 @@
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { EditorWindow, HandArrow, HandNote, StatusMark, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { HighlightMark, MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { LandingContent } from "@/lib/content";
 
 const beforePoints = ["4 outils qui ne se parlent pas", "Relances et exports faits à la main", "Stock juste... une fois par semaine"];
@@ -36,14 +37,17 @@ function ChaosVisual() {
           <path d="M240 210C200 180 190 150 160 130" vectorEffect="non-scaling-stroke" />
         </g>
       </svg>
-      {scattered.map((item) => (
-        <span
+      {scattered.map((item, index) => (
+        <MotionReveal
+          as="span"
+          variant="scale"
+          delay={350 + index * 140}
           key={item.label}
           className={`absolute items-center gap-1.5 rounded-lg border border-[var(--color-border)] bg-white px-2 py-1 text-[11px] font-medium text-slate-700 shadow-sm ${item.position}`}
         >
           <AppIcon name={item.icon} className="h-4 w-4" />
           {item.label}
-        </span>
+        </MotionReveal>
       ))}
       <div className="absolute left-1/2 top-1/2 w-40 -translate-x-1/2 -translate-y-1/2 rotate-2 overflow-hidden rounded-md border border-slate-300 bg-white text-[10px] shadow-md">
         <div className="grid grid-cols-3 border-b border-slate-200 bg-emerald-50 font-semibold text-emerald-900">
@@ -78,17 +82,19 @@ function ChaosVisual() {
 function FlowVisual() {
   return (
     <div className="paper-grid relative h-64 overflow-hidden rounded-2xl border border-[var(--color-border)] p-4" aria-hidden="true">
-      <ol className="relative flex items-start justify-between">
-        <span className="absolute left-6 right-6 top-5 h-0.5 bg-emerald-400" />
+      <MotionReveal as="ol" stagger={0.14} delay={300} className="relative flex items-start justify-between">
+        <MotionItem as="span" variant="grow" className="absolute left-6 right-6 top-5 h-0.5 origin-left bg-emerald-400">
+          {null}
+        </MotionItem>
         {flow.map((node) => (
-          <li key={node.label} className="relative flex w-14 flex-col items-center gap-1">
+          <MotionItem as="li" variant="scale" key={node.label} className="relative flex w-14 flex-col items-center gap-1">
             <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[var(--color-border)] bg-white shadow-sm">
               <AppIcon name={node.icon} className="h-6 w-6" />
             </span>
             <span className="text-[10px] font-semibold text-slate-700">{node.label}</span>
-          </li>
+          </MotionItem>
         ))}
-      </ol>
+      </MotionReveal>
       <EditorWindow title="Odoo · Factures" className="mt-3 shadow-[0_10px_24px_rgba(15,23,42,0.08)]">
         <ul className="space-y-1 text-[10px]">
           {invoices.map((invoice) => (
@@ -100,24 +106,26 @@ function FlowVisual() {
           ))}
         </ul>
       </EditorWindow>
-      <Sticker tone="blue" rotate="rotate-2" plain className="absolute bottom-3 right-3">
-        <AppIcon name="agent" className="h-4 w-4" />
-        IA : écart de stock corrigé
-      </Sticker>
+      <MotionReveal as="span" variant="scale" delay={1100} className="absolute bottom-3 right-3 inline-flex">
+        <Sticker tone="blue" rotate="rotate-2" plain>
+          <AppIcon name="agent" className="h-4 w-4" />
+          IA : écart de stock corrigé
+        </Sticker>
+      </MotionReveal>
     </div>
   );
 }
 
 function PointList({ points, positive }: { points: string[]; positive: boolean }) {
   return (
-    <ul className="mt-5 space-y-2 text-sm text-slate-700">
+    <MotionReveal as="ul" stagger={0.1} delay={500} className="mt-5 space-y-2 text-sm text-slate-700">
       {points.map((point) => (
-        <li key={point} className="flex items-start gap-2">
+        <MotionItem as="li" variant={positive ? "right" : "left"} key={point} className="flex items-start gap-2">
           <StatusMark positive={positive} className="mt-0.5" />
           {point}
-        </li>
+        </MotionItem>
       ))}
-    </ul>
+    </MotionReveal>
   );
 }
 
@@ -135,22 +143,33 @@ export function BeforeAfter({ data }: { data: LandingContent["beforeAfter"] }) {
             <HandArrow variant="right" className="h-6 w-16" />
           </div>
 
-          <article className="flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <MotionReveal
+            as="article"
+            variant="left"
+            className="flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8"
+          >
             <div className="flex items-center justify-between gap-3">
               <Sticker tone="rose">{data.beforeLabel}</Sticker>
               <span className="text-xs text-[var(--color-text-muted)]">Tableurs, mails, messageries</span>
             </div>
             <p className="mt-5 font-[family-name:var(--font-hand)] text-4xl font-bold leading-tight text-[var(--color-odoo)] sm:text-5xl">
-              <span className="hl hl-violet">{data.beforeValue}</span>
+              <HighlightMark tone="violet" delay={0.6}>
+                {data.beforeValue}
+              </HighlightMark>
             </p>
             <p className="mt-3 text-base leading-7 text-[var(--color-text-muted)]">{data.beforeText}</p>
             <div className="mt-6">
               <ChaosVisual />
             </div>
             <PointList points={beforePoints} positive={false} />
-          </article>
+          </MotionReveal>
 
-          <article className="flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8">
+          <MotionReveal
+            as="article"
+            variant="right"
+            delay={120}
+            className="flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)] sm:p-8"
+          >
             <div className="flex items-center justify-between gap-3">
               <Sticker tone="emerald" rotate="rotate-2">
                 {data.afterLabel}
@@ -158,14 +177,16 @@ export function BeforeAfter({ data }: { data: LandingContent["beforeAfter"] }) {
               <span className="text-xs text-[var(--color-text-muted)]">Odoo + n8n + IA</span>
             </div>
             <p className="mt-5 font-[family-name:var(--font-hand)] text-4xl font-bold leading-tight text-[var(--color-text)] sm:text-5xl">
-              <span className="hl hl-yellow">{data.afterValue}</span>
+              <HighlightMark tone="yellow" delay={0.7}>
+                {data.afterValue}
+              </HighlightMark>
             </p>
             <p className="mt-3 text-base leading-7 text-[var(--color-text-muted)]">{data.afterText}</p>
             <div className="mt-6">
               <FlowVisual />
             </div>
             <PointList points={afterPoints} positive />
-          </article>
+          </MotionReveal>
         </div>
       </div>
     </section>

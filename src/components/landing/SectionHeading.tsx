@@ -1,3 +1,5 @@
+import { HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
+
 type MarkerTone = "yellow" | "blue" | "violet";
 
 type SectionHeadingProps = {
@@ -18,9 +20,13 @@ export function SectionHeading({ title, highlight, tone = "yellow", id }: Sectio
       id={id}
       className="mx-auto w-full max-w-6xl text-center font-[family-name:var(--font-hand)] text-[clamp(2.5rem,5.2vw,4.625rem)] font-bold leading-[0.98] tracking-[-0.015em] text-[var(--color-text)] [text-wrap:balance]"
     >
-      {before}
-      <span className={`hl hl-${tone} inline-block px-2`}>{marked}</span>
-      {after}
+      <MotionReveal as="span" variant="mask" className="inline-block">
+        {before}
+        <HighlightMark tone={tone} delay={0.45} className="px-2">
+          {marked}
+        </HighlightMark>
+        {after}
+      </MotionReveal>
     </h2>
   );
 }

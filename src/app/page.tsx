@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { AppMarquee } from "@/components/landing/AppMarquee";
 import { BeforeAfter } from "@/components/landing/BeforeAfter";
+import { BeforeAfterArrow } from "@/components/landing/BeforeAfterArrow";
 import { DiagnosticModal } from "@/components/landing/DiagnosticModal";
 import { Faq } from "@/components/landing/Faq";
 import { FinalCta } from "@/components/landing/FinalCta";
@@ -16,7 +17,7 @@ import { Projects } from "@/components/landing/Projects";
 import { Quote } from "@/components/landing/Quote";
 import { RoiSimulator } from "@/components/landing/RoiSimulator";
 import { Services } from "@/components/landing/Services";
-import { MotionReveal } from "@/components/ui/MotionReveal";
+import { ScrollProgressBar } from "@/components/ui/MotionReveal";
 import { getLandingData } from "@/server/landing";
 
 export const revalidate = 3600;
@@ -80,33 +81,23 @@ export default async function HomePage() {
           Aller au contenu principal
         </a>
 
+        <ScrollProgressBar />
         <Navbar />
 
-        <main id="main-content" tabIndex={-1} className="outline-none">
+        <main id="main-content" tabIndex={-1} className="overflow-x-clip outline-none">
           <Hero hero={data.content.hero} />
           <AppMarquee />
-          <MotionReveal variant="fade">
-            <BeforeAfter data={data.content.beforeAfter} />
-          </MotionReveal>
-          <MotionReveal variant="fade">
-            <Pipeline data={data.content.pipeline} />
-          </MotionReveal>
-          <MotionReveal variant="fade">
-            <Services data={data.content.services} />
-          </MotionReveal>
+          <BeforeAfterArrow />
+          <BeforeAfter data={data.content.beforeAfter} />
+          <Pipeline data={data.content.pipeline} />
+          <Services data={data.content.services} />
           <RoiSimulator roi={data.roi} />
           <Methodology data={data.content.methodology} />
-          <MotionReveal variant="fade">
-            <Projects projects={data.projects} />
-          </MotionReveal>
+          <Projects projects={data.projects} />
           <ProductivityBento />
-          <MotionReveal variant="fade">
-            <Faq />
-          </MotionReveal>
+          <Faq />
           <Quote data={data.content.quote} projects={data.projects} />
-          <MotionReveal variant="fade">
-            <Principles data={data.content.principles} />
-          </MotionReveal>
+          <Principles data={data.content.principles} />
           <FinalCta />
         </main>
 

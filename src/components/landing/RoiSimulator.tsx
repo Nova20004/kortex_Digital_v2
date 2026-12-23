@@ -1,10 +1,13 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { motion, useInView } from "framer-motion";
+import { useMemo, useRef, useState } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { HandArrow, HandNote } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { AnimatedCounter, HighlightMark, MotionReveal } from "@/components/ui/MotionReveal";
 import type { RoiSettings } from "@/lib/content";
+import { SPRING_CARD, SPRING_POP, VIEWPORT } from "@/lib/motion";
 import { computeAnnualHoursSaved } from "@/lib/roi";
 
 const HOURS_PER_FTE_WEEK = 35;
@@ -32,10 +35,6 @@ function polar(angle: number, radius: number) {
     x: Number((50 + radius * Math.cos(rad)).toFixed(3)),
     y: Number((50 + radius * Math.sin(rad)).toFixed(3)),
   };
-}
-
-function formatNumber(value: number) {
-  return String(value).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f");
 }
 
 function ArchitectureRing({ collaborators }: { collaborators: number }) {
@@ -162,7 +161,14 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
 
   const coefficientPercent = Math.round(roi.coefficient * 100);
   const monthly = Math.round(hoursSaved / 12);
-  const fte = (hoursSaved / (HOURS_PER_FTE_WEEK * roi.weeksPerYear)).toFixed(1).replace(".", ",");
+  const fte = hoursSaved / (HOURS_PER_FTE_WEEK * roi.weeksPerYear);
+  const maxHours = computeAnnualHoursSaved({
+    collaborators: roi.maxCollaborators,
+    hoursPerWeek: roi.maxHoursPerWeek,
+    weeksPerYear: roi.weeksPerYear,
+    coefficient: roi.coefficient,
+  });
+  const share = maxHours > 0 ? Math.min(1, hoursSaved / maxHours) : 0;
 
   const formula = [
     { value: String(collaborators), label: "collaborateurs" },
@@ -190,7 +196,9 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
 
         <div className="mt-12 grid items-center gap-10 lg:grid-cols-[1fr_1.05fr] lg:gap-14">
           <div>
-            <ArchitectureRing collaborators={collaborators} />
+            <MotionReveal variant="scale">
+              <ArchitectureRing collaborators={collaborators} />
+            </MotionReveal>
             <ol className="mt-6 flex flex-wrap items-center justify-center gap-2 text-xs font-semibold text-slate-700">
               <li className="rounded-full border border-[var(--color-border)] bg-white px-3 py-1">Sources</li>
               <li aria-hidden="true" className="text-slate-400">→</li>
@@ -239,7 +247,15 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
                         </span>
                       ) : null}
                       <span className="flex flex-col items-center rounded-xl border border-[var(--color-border)] bg-white px-2.5 py-1.5 leading-tight">
-                        <span className="font-[family-name:var(--font-display)] text-sm font-bold text-[var(--color-text)]">{item.value}</span>
+                        <motion.span
+                          key={item.value}
+                          initial={{ y: -6, opacity: 0.4, scale: 1.12 }}
+                          animate={{ y: 0, opacity: 1, scale: 1 }}
+                          transition={SPRING_POP}
+                          className="font-[family-name:var(--font-display)] text-sm font-bold text-[var(--color-text)]"
+                        >
+                          {item.value}
+                        </motion.span>
                         <span className="text-[10px] text-[var(--color-text-muted)]">{item.label}</span>
                       </span>
                     </span>
@@ -248,16 +264,23 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
                     =
                   </span>
                   <span className="rounded-xl bg-[var(--color-odoo)] px-3 py-2 font-[family-name:var(--font-display)] text-sm font-bold text-white">
-                    {formatNumber(hoursSaved)} h / an
+                    <AnimatedCounter value={hoursSaved} suffix=" h / an" duration={0.8} />
                   </span>
                 </div>
               </div>
 
               <dl className="grid grid-cols-3 gap-3" aria-live="polite">
-                <SummaryTile label="Par mois" value={`${formatNumber(monthly)} h`} tone="text-[var(--color-blue)]" />
-                <SummaryTile label="Par an" value={`${formatNumber(hoursSaved)} h`} tone="text-[var(--color-odoo)]" highlight />
-                <SummaryTile label="Équivalent" value={`${fte} ETP`} tone="text-[var(--color-emerald)]" />
+                <SummaryTile label="Par mois" value={monthly} suffix=" h" tone="text-[var(--color-blue)]" />
+                <SummaryTile label="Par an" value={hoursSaved} suffix=" h" tone="text-[var(--color-odoo)]" highlight />
+                <SummaryTile label="Équivalent" value={fte} decimals={1} suffix=" ETP" tone="text-[var(--color-emerald)]" />
               </dl>
+              <div>
+                <div className="flex items-center justify-between text-[11px] font-semibold text-[var(--color-text-muted)]">
+                  <span>Potentiel exploité</span>
+                  <AnimatedCounter value={Math.round(share * 100)} suffix=" %" duration={0.8} className="text-[var(--color-odoo)]" />
+                </div>
+                <Gauge value={share} />
+              </div>
               <p className="text-xs leading-5 text-[var(--color-text-muted)]">
                 ETP calculé sur {HOURS_PER_FTE_WEEK} h × {roi.weeksPerYear} semaines. Estimation indicative, affinée
                 pendant l&rsquo;audit.
@@ -270,28 +293,50 @@ export function RoiSimulator({ roi }: { roi: RoiSettings }) {
   );
 }
 
+function Gauge({ value }: { value: number }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const inView = useInView(ref, VIEWPORT);
+  return (
+    <div ref={ref} className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+      <motion.div
+        className="h-full origin-left rounded-full bg-gradient-to-r from-[var(--color-blue)] via-[var(--color-odoo)] to-[var(--color-emerald)]"
+        initial={{ scaleX: 0 }}
+        animate={{ scaleX: inView ? value : 0 }}
+        transition={SPRING_CARD}
+      />
+    </div>
+  );
+}
+
 function SummaryTile({
   label,
   value,
+  decimals = 0,
+  suffix,
   tone,
   highlight = false,
 }: {
   label: string;
-  value: string;
+  value: number;
+  decimals?: number;
+  suffix: string;
   tone: string;
   highlight?: boolean;
 }) {
+  const counter = <AnimatedCounter value={value} decimals={decimals} suffix={suffix} duration={0.9} />;
   return (
-    <div
+    <motion.div
+      whileHover={{ y: -3 }}
+      transition={SPRING_CARD}
       className={`rounded-2xl border px-3 py-3 text-center ${
         highlight ? "border-[var(--color-odoo)]/30 bg-[#fbf6fa]" : "border-[var(--color-border)] bg-white"
       }`}
     >
       <dt className="text-[11px] font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">{label}</dt>
       <dd className={`mt-1 whitespace-nowrap font-[family-name:var(--font-hand)] text-2xl font-bold sm:text-3xl ${tone}`}>
-        {highlight ? <span className="hl hl-yellow">{value}</span> : value}
+        {highlight ? <HighlightMark delay={0.5}>{counter}</HighlightMark> : counter}
       </dd>
-    </div>
+    </motion.div>
   );
 }
 

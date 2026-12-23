@@ -1,7 +1,8 @@
 import type { ReactNode } from "react";
 import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
-import { EditorWindow, HandArrow, HandNote, StatusMark, Sticker } from "@/components/landing/Decor";
+import { EditorWindow, HandNote, StatusMark, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { MotionItem, MotionReveal, PulseArrow } from "@/components/ui/MotionReveal";
 import type { LandingContent } from "@/lib/content";
 
 function IntakeSnippet() {
@@ -73,9 +74,12 @@ export function Pipeline({ data }: { data: LandingContent["pipeline"] }) {
         <p className="mx-auto mt-4 max-w-2xl text-center text-[var(--color-text-muted)]">
           Exemple réel : une commande WhatsApp devient une facture Odoo, sans qu&rsquo;un humain ne recopie une ligne.
         </p>
-        <ol className="mt-12 grid items-stretch gap-6 md:grid-cols-3 md:gap-12">
+        <MotionReveal as="ol" stagger={0.18} className="mt-12 grid items-stretch gap-6 md:grid-cols-3 md:gap-12">
           {data.steps.map((step, index) => (
-            <li
+            <MotionItem
+              as="li"
+              variant="rise"
+              hover
               key={step.title}
               className="relative flex h-full flex-col rounded-3xl border border-[var(--color-border)] bg-white p-6 shadow-[var(--shadow-card)]"
             >
@@ -93,17 +97,17 @@ export function Pipeline({ data }: { data: LandingContent["pipeline"] }) {
                 {snippets[index] ?? null}
               </div>
               {index < data.steps.length - 1 ? (
-                <HandArrow
-                  variant="right"
+                <PulseArrow
+                  index={index}
                   className="absolute -right-[46px] top-1/2 hidden h-6 w-11 text-[var(--color-odoo)] md:block"
                 />
               ) : null}
-            </li>
+            </MotionItem>
           ))}
-        </ol>
-        <ul className="mt-10 flex flex-wrap items-center justify-center gap-3">
+        </MotionReveal>
+        <MotionReveal as="ul" stagger={0.08} delay={200} className="mt-10 flex flex-wrap items-center justify-center gap-3">
           {proofs.map((proof, index) => (
-            <li key={proof}>
+            <MotionItem as="li" variant="scale" key={proof}>
               <Sticker
                 tone={(["yellow", "white", "blue", "emerald"] as const)[index % 4]}
                 rotate={index % 2 === 0 ? "-rotate-2" : "rotate-2"}
@@ -111,9 +115,9 @@ export function Pipeline({ data }: { data: LandingContent["pipeline"] }) {
               >
                 {proof}
               </Sticker>
-            </li>
+            </MotionItem>
           ))}
-        </ul>
+        </MotionReveal>
       </div>
     </section>
   );

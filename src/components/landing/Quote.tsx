@@ -1,5 +1,6 @@
 import { HandArrow, HandNote, Sticker } from "@/components/landing/Decor";
 import { SectionHeading } from "@/components/landing/SectionHeading";
+import { MotionItem, MotionReveal } from "@/components/ui/MotionReveal";
 import type { LandingContent, LandingProject } from "@/lib/content";
 
 const sectors = ["Négoce B2B", "Industrie", "Distribution", "Services aux entreprises"];
@@ -15,6 +16,7 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
       <div className="mx-auto max-w-6xl">
         <SectionHeading title="Ils ont arrêté de ressaisir" highlight="arrêté de ressaisir" tone="yellow" />
         <div className="mt-14 grid items-center gap-10 lg:grid-cols-[1.2fr_1fr]">
+          <MotionReveal variant="tilt">
           <figure className="relative rounded-[32px] border border-[var(--color-border)] bg-white px-6 pb-8 pt-12 text-center shadow-[0_24px_60px_rgba(15,23,42,0.08)] sm:px-10">
             <svg
               aria-hidden="true"
@@ -42,15 +44,19 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
               </span>
             </figcaption>
           </figure>
+          </MotionReveal>
 
           <div className="relative">
             <div className="pointer-events-none absolute -top-12 right-2 hidden items-end gap-1 text-[var(--color-odoo)] lg:flex" aria-hidden="true">
               <HandNote className="text-lg">résultats mesurés</HandNote>
               <HandArrow variant="down" className="h-10 w-6" />
             </div>
-            <ul className="grid gap-4">
+            <MotionReveal as="ul" stagger={0.12} delay={250} className="grid gap-4">
               {highlights.map((item, index) => (
-                <li
+                <MotionItem
+                  as="li"
+                  variant="right"
+                  hover
                   key={item.id}
                   className="flex items-center gap-4 rounded-2xl border border-[var(--color-border)] bg-white p-4 shadow-[var(--shadow-card)]"
                 >
@@ -65,20 +71,20 @@ export function Quote({ data, projects }: { data: LandingContent["quote"]; proje
                     <span className="block font-semibold text-[var(--color-text)]">{item.metric.label}</span>
                     <span className="block text-[var(--color-text-muted)]">{item.title}</span>
                   </span>
-                </li>
+                </MotionItem>
               ))}
-            </ul>
+            </MotionReveal>
           </div>
         </div>
-        <ul className="mt-12 flex flex-wrap items-center justify-center gap-3" aria-label="Secteurs accompagnés">
+        <MotionReveal as="ul" stagger={0.08} ariaLabel="Secteurs accompagnés" className="mt-12 flex flex-wrap items-center justify-center gap-3">
           {sectors.map((sector, index) => (
-            <li key={sector}>
+            <MotionItem as="li" variant="scale" key={sector}>
               <Sticker tone="white" rotate={index % 2 === 0 ? "-rotate-2" : "rotate-2"} plain>
                 {sector}
               </Sticker>
-            </li>
+            </MotionItem>
           ))}
-        </ul>
+        </MotionReveal>
       </div>
     </section>
   );

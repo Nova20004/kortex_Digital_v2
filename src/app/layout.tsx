@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { Caveat, Inter, Patrick_Hand, Plus_Jakarta_Sans } from "next/font/google";
+import { CookieBanner } from "@/components/ui/CookieBanner";
+import { MotionProvider } from "@/components/ui/MotionProvider";
 import { defaultContent } from "@/lib/content";
 import "./globals.css";
 
@@ -45,7 +47,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="fr" className={`${inter.variable} ${jakarta.variable} ${caveat.variable} ${patrick.variable}`}>
       <body>
-        {children}
+        <MotionProvider>
+          {children}
+          <CookieBanner />
+        </MotionProvider>
       </body>
     </html>
   );
