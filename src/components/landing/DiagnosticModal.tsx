@@ -2,24 +2,93 @@
 
 import { AnimatePresence, motion } from "framer-motion";
 import { startTransition, useEffect, useId, useOptimistic, useRef, useState } from "react";
-import { useLeadModal } from "@/components/landing/LeadModalProvider";
+import { type LeadIntent, useLeadModal } from "@/components/landing/LeadModalProvider";
 import { AE_EASE, AE_SNAP, SPRING_CARD, SPRING_POP, modalBackdrop, modalPanel } from "@/lib/motion";
 
 type Submission = { status: "idle" | "sent"; email: string };
 
-const idle: Submission = { status: "idle", email: "" };
+type TextField = "name" | "email" | "phone" | "company" | "message";
+type FieldName = TextField | "consent";
+type Draft = Partial<Record<TextField, string>> & { consent?: boolean };
+type FormErrors = { fields: Partial<Record<FieldName, string>>; global?: string };
+type DeliveryResult = { ok: true } | { ok: false; errors: FormErrors };
 
-function deliverLead() {
-  return new Promise<void>((resolve) => setTimeout(resolve, 700));
+const idle: Submission = { status: "idle", email: "" };
+const noErrors: FormErrors = { fields: {} };
+
+const FIELD_MESSAGES: Record<FieldName, string> = {
+  name: "Indiquez votre nom (2 caractères minimum).",
+  email: "Indiquez une adresse email valide.",
+  phone: "Numéro de téléphone invalide.",
+  company: "Indiquez le nom de votre entreprise.",
+  message: "Message trop long (2000 caractères maximum).",
+  consent: "Votre accord est nécessaire pour traiter la demande.",
+};
+
+const GENERIC_ERROR = "Envoi impossible pour le moment. Réessayez dans un instant.";
+const RATE_LIMIT_ERROR = "Trop de demandes envoyées depuis votre connexion. Réessayez dans quelques minutes.";
+
+function readDraft(formData: FormData): Draft {
+  const text = (key: TextField) => String(formData.get(key) ?? "").trim();
+  return {
+    name: text("name"),
+    email: text("email"),
+    phone: text("phone"),
+    company: text("company"),
+    message: text("message"),
+    consent: formData.get("consent") === "on",
+  };
+}
+
+async function deliverLead(intent: LeadIntent, draft: Draft, website: string): Promise<DeliveryResult> {
+  try {
+    const response = await fetch("/api/leads", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: draft.name,
+        email: draft.email,
+        company: draft.company,
+        phone: draft.phone || undefined,
+        message: draft.message || undefined,
+        type: intent,
+        consent: draft.consent === true,
+        website,
+      }),
+    });
+
+    if (response.ok) return { ok: true };
+    if (response.status === 429) return { ok: false, errors: { fields: {}, global: RATE_LIMIT_ERROR } };
+
+    if (response.status === 400) {
+      const body = (await response.json().catch(() => null)) as { fields?: Record<string, string[]> } | null;
+      const fields: FormErrors["fields"] = {};
+      for (const key of Object.keys(body?.fields ?? {})) {
+        if (key in FIELD_MESSAGES) fields[key as FieldName] = FIELD_MESSAGES[key as FieldName];
+      }
+      if (Object.keys(fields).length > 0) {
+        return { ok: false, errors: { fields, global: "Certains champs sont à corriger." } };
+      }
+    }
+
+    return { ok: false, errors: { fields: {}, global: GENERIC_ERROR } };
+  } catch {
+    return { ok: false, errors: { fields: {}, global: GENERIC_ERROR } };
+  }
 }
 
 export function DiagnosticModal() {
   const { open, intent, closeModal } = useLeadModal();
   const titleId = useId();
+  const errorSummaryId = useId();
   const dialogRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLFormElement>(null);
   const [submission, setSubmission] = useState<Submission>(idle);
   const [optimistic, setOptimistic] = useOptimistic(submission);
+  const [draft, setDraft] = useState<Draft>({});
+  const [errors, setErrors] = useState<FormErrors>(noErrors);
   const confirming = optimistic.status === "sent" && submission.status !== "sent";
+  const hasErrors = Boolean(errors.global) || Object.keys(errors.fields).length > 0;
 
   useEffect(() => {
     if (!open) {
@@ -52,14 +121,38 @@ export function DiagnosticModal() {
   }
 
   async function submitAction(formData: FormData) {
-    const next: Submission = { status: "sent", email: String(formData.get("email") ?? "") };
+    const values = readDraft(formData);
+    const next: Submission = { status: "sent", email: values.email ?? "" };
+    setDraft(values);
+    setErrors(noErrors);
     setOptimistic(next);
-    await deliverLead();
-    startTransition(() => setSubmission(next));
+
+    const result = await deliverLead(intent, values, String(formData.get("website") ?? ""));
+    startTransition(() => {
+      if (result.ok) {
+        setSubmission(next);
+      } else {
+        setErrors(result.errors);
+      }
+    });
+  }
+
+  function focusFirstError() {
+    if (!hasErrors) return;
+    const target =
+      formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ??
+      document.getElementById(errorSummaryId);
+    target?.focus();
+  }
+
+  function resetModal() {
+    setSubmission(idle);
+    setDraft({});
+    setErrors(noErrors);
   }
 
   return (
-    <AnimatePresence onExitComplete={() => setSubmission(idle)}>
+    <AnimatePresence onExitComplete={resetModal}>
     {open ? (
     <motion.div
       key="diagnostic-modal"
@@ -212,8 +305,7 @@ export function DiagnosticModal() {
             >
               <p className="font-semibold">Merci, votre demande est envoyée.</p>
               <p className="mt-1">
-                Nous revenons vers vous{optimistic.email ? ` à ${optimistic.email}` : ""} sous 24 h ouvrées
-                (version de démonstration).
+                Nous revenons vers vous{optimistic.email ? ` à ${optimistic.email}` : ""} sous 24 h ouvrées.
               </p>
               <p className="mt-3 flex items-center gap-2 text-xs font-medium text-emerald-700">
                 <span
@@ -225,20 +317,74 @@ export function DiagnosticModal() {
             </motion.div>
           ) : (
             <motion.form
+              ref={formRef}
               key="form"
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -12, transition: { duration: 0.18, ease: AE_SNAP } }}
               transition={{ duration: 0.4, ease: AE_EASE }}
+              onAnimationComplete={focusFirstError}
               className="mt-5 grid gap-3.5"
               action={submitAction}
+              aria-describedby={hasErrors ? errorSummaryId : undefined}
             >
-              <Field id="name" label="Nom" required />
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <Field id="email" label="Email" type="email" required />
-                <Field id="phone" label="Téléphone" type="tel" />
+              {hasErrors ? (
+                <p
+                  id={errorSummaryId}
+                  role="alert"
+                  tabIndex={-1}
+                  className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-medium text-rose-900 outline-none"
+                >
+                  {errors.global ?? "Certains champs sont à corriger."}
+                </p>
+              ) : null}
+
+              {/* Champ piège : invisible pour les humains, rempli par les robots. */}
+              <div aria-hidden="true" className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden">
+                <label htmlFor="website">Site web</label>
+                <input id="website" name="website" type="text" tabIndex={-1} autoComplete="off" defaultValue="" />
               </div>
-              <Field id="company" label="Entreprise" required />
+
+              <Field
+                id="name"
+                label="Nom"
+                required
+                minLength={2}
+                maxLength={120}
+                autoComplete="name"
+                defaultValue={draft.name}
+                error={errors.fields.name}
+              />
+              <div className="grid gap-3.5 sm:grid-cols-2">
+                <Field
+                  id="email"
+                  label="Email"
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  defaultValue={draft.email}
+                  error={errors.fields.email}
+                />
+                <Field
+                  id="phone"
+                  label="Téléphone"
+                  type="tel"
+                  maxLength={40}
+                  autoComplete="tel"
+                  defaultValue={draft.phone}
+                  error={errors.fields.phone}
+                />
+              </div>
+              <Field
+                id="company"
+                label="Entreprise"
+                required
+                maxLength={160}
+                autoComplete="organization"
+                defaultValue={draft.company}
+                error={errors.fields.company}
+              />
               <div>
                 <label htmlFor="message" className="mb-1 block text-sm font-semibold">
                   Message
@@ -247,19 +393,31 @@ export function DiagnosticModal() {
                   id="message"
                   name="message"
                   rows={3}
-                  className="w-full rounded-2xl border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-odoo)]"
+                  maxLength={2000}
+                  defaultValue={draft.message}
+                  aria-invalid={errors.fields.message ? true : undefined}
+                  aria-describedby={errors.fields.message ? "message-error" : undefined}
+                  className="w-full rounded-2xl border border-[var(--color-border)] px-3 py-2 text-sm outline-none focus:border-[var(--color-odoo)] aria-[invalid=true]:border-rose-400"
                 />
+                <FieldError id="message-error" message={errors.fields.message} />
               </div>
-              <label className="flex items-start gap-2 text-xs text-[var(--color-text-muted)]">
-                <input
-                  type="checkbox"
-                  required
-                  className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--color-odoo)]"
-                />
-                <span>
-                  J&apos;accepte que Kortex Digital traite ces informations pour répondre à ma demande.
-                </span>
-              </label>
+              <div>
+                <label className="flex items-start gap-2 text-xs text-[var(--color-text-muted)]">
+                  <input
+                    type="checkbox"
+                    name="consent"
+                    required
+                    defaultChecked={draft.consent}
+                    aria-invalid={errors.fields.consent ? true : undefined}
+                    aria-describedby={errors.fields.consent ? "consent-error" : undefined}
+                    className="mt-0.5 h-4 w-4 rounded border-slate-300 accent-[var(--color-odoo)]"
+                  />
+                  <span>
+                    J&apos;accepte que Kortex Digital traite ces informations pour répondre à ma demande.
+                  </span>
+                </label>
+                <FieldError id="consent-error" message={errors.fields.consent} />
+              </div>
               <motion.button
                 type="submit"
                 whileHover={{ scale: 1.02, y: -1 }}
@@ -285,12 +443,23 @@ function Field({
   label,
   type = "text",
   required = false,
+  minLength,
+  maxLength,
+  autoComplete,
+  defaultValue,
+  error,
 }: {
   id: string;
   label: string;
   type?: string;
   required?: boolean;
+  minLength?: number;
+  maxLength?: number;
+  autoComplete?: string;
+  defaultValue?: string;
+  error?: string;
 }) {
+  const errorId = `${id}-error`;
   return (
     <div>
       <label htmlFor={id} className="mb-1 block text-sm font-semibold">
@@ -301,8 +470,24 @@ function Field({
         name={id}
         type={type}
         required={required}
-        className="min-h-11 w-full rounded-2xl border border-[var(--color-border)] px-3 text-sm outline-none focus:border-[var(--color-odoo)]"
+        minLength={minLength}
+        maxLength={maxLength}
+        autoComplete={autoComplete}
+        defaultValue={defaultValue}
+        aria-invalid={error ? true : undefined}
+        aria-describedby={error ? errorId : undefined}
+        className="min-h-11 w-full rounded-2xl border border-[var(--color-border)] px-3 text-sm outline-none focus:border-[var(--color-odoo)] aria-[invalid=true]:border-rose-400"
       />
+      <FieldError id={errorId} message={error} />
     </div>
+  );
+}
+
+function FieldError({ id, message }: { id: string; message?: string }) {
+  if (!message) return null;
+  return (
+    <p id={id} className="mt-1 text-xs font-medium text-rose-700">
+      {message}
+    </p>
   );
 }

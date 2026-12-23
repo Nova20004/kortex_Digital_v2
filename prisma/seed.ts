@@ -2,6 +2,8 @@ import "dotenv/config";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { Prisma, PrismaClient } from "../src/generated/prisma/client";
 import { defaultContent, defaultProjects, defaultRoi } from "../src/lib/content";
+import { siteLocale } from "../src/lib/site";
+import { hashPassword } from "../src/server/password";
 
 const connectionString = process.env.DATABASE_URL;
 if (!connectionString) {
@@ -12,7 +14,31 @@ const prisma = new PrismaClient({
   adapter: new PrismaPg({ connectionString }),
 });
 
+async function seedAdmin() {
+  const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
+  const password = process.env.ADMIN_PASSWORD;
+  const name = process.env.ADMIN_NAME?.trim() || "Administrateur Kortex";
+
+  if (!email || !password) {
+    console.warn("[seed] ADMIN_EMAIL or ADMIN_PASSWORD not set, admin user skipped");
+    return;
+  }
+  if (password.length < 12 || password.startsWith("replace-with")) {
+    console.warn("[seed] ADMIN_PASSWORD is a placeholder or shorter than 12 characters, admin user skipped");
+    return;
+  }
+
+  // Le mot de passe n'est jamais réécrit sur un compte existant : il peut avoir été changé depuis l'admin.
+  await prisma.user.upsert({
+    where: { email },
+    update: { name, role: "ADMIN" },
+    create: { email, name, role: "ADMIN", passwordHash: await hashPassword(password) },
+  });
+}
+
 async function main() {
+  await seedAdmin();
+
   await prisma.roiConfig.upsert({
     where: { id: "default" },
     update: defaultRoi,
@@ -41,9 +67,9 @@ async function main() {
   for (const [key, value] of entries) {
     const json = value as Prisma.InputJsonValue;
     await prisma.siteContent.upsert({
-      where: { key },
+      where: { key_locale: { key, locale: siteLocale } },
       update: { value: json },
-      create: { key, value: json },
+      create: { key, locale: siteLocale, value: json },
     });
   }
 

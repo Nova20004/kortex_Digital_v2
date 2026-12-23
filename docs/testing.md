@@ -14,6 +14,21 @@ Complète `docs/specs.md` et `docs/architecture.md`. Les tests automatisés sont
 
 Base de test : `DATABASE_URL` distincte, migrations appliquées avant la suite d'intégration.
 
+État livré (Phase 2, Lot 4) : Vitest 5 (`vitest.config.mts`, projets `unit` et `integration`). Les tests d'intégration utilisent le schéma `kortex_test` de la base de `DATABASE_URL` (ou `TEST_DATABASE_URL`) ; le schéma `public` est refusé. Playwright et axe-core ne sont pas installés : les parcours E2E et l'accessibilité ont été vérifiés manuellement dans le navigateur.
+
+| Fichier | Couverture |
+| --- | --- |
+| `tests/unit/roi.test.ts` | calcul ROI, arrondi, bornes des sliders, `roiConfigSchema` |
+| `tests/unit/project-filters.test.ts` | filtres Tous / Odoo / n8n (inclut `AI`), ordre conservé |
+| `tests/unit/csv.test.ts` | BOM, CRLF, RFC 4180, anti-injection de formule |
+| `tests/unit/webhook-signature.test.ts` | vecteur HMAC fixe, `timestamp.corps`, corps ou timestamp altéré, anti-rejeu 300 s |
+| `tests/unit/rbac.test.ts` | matrice des permissions par rôle |
+| `tests/integration/rbac.test.ts` | export CSV 401 / 403 / 200, actions refusées selon le rôle, sessions révoquées, gestion des comptes |
+| `tests/integration/leads.test.ts` | création 201, 400, honeypot, origine, rate limit 429, webhook signé et non bloquant |
+| `tests/integration/projects.test.ts` | création, mise à jour, publication, réordonnancement, suppression, revalidation des tags et chemins |
+| `tests/integration/audit.test.ts` | entrées d'audit, secret webhook jamais journalisé, masquage à l'affichage |
+| `tests/integration/analytics.test.ts` | consentement requis, chemin `/` uniquement, origine étrangère refusée |
+
 ## 2. Tests unitaires
 
 ### 2.1 Calcul ROI — `src/lib/roi.ts`

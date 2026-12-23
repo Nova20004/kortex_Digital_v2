@@ -1,4 +1,4 @@
-export type ProjectCategory = "ODOO" | "N8N";
+export type ProjectCategory = "ODOO" | "N8N" | "AI";
 
 export type ProjectMetric = {
   label: string;

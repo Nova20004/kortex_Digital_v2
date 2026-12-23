@@ -16,6 +16,7 @@ enum Role {
 enum ProjectCategory {
   ODOO
   N8N
+  AI
 }
 
 enum ProjectStatus {
@@ -42,15 +43,18 @@ enum AnalyticsEventType {
 }
 
 model User {
-  id           String     @id @default(cuid())
-  email        String     @unique
-  name         String
-  passwordHash String
-  role         Role       @default(VIEWER)
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-  auditLogs    AuditLog[]
-  projects     Project[]  @relation("ProjectAuthor")
+  id             String     @id @default(cuid())
+  email          String     @unique
+  name           String
+  passwordHash   String
+  role           Role       @default(VIEWER)
+  /// Incrémenté pour invalider toutes les sessions actives de l'utilisateur.
+  sessionVersion Int        @default(0)
+  lastLoginAt    DateTime?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+  auditLogs      AuditLog[]
+  projects       Project[]  @relation("ProjectAuthor")
 
   @@index([role])
 }
@@ -92,6 +96,7 @@ model Lead {
   updatedAt     DateTime   @updatedAt
 
   @@index([status])
+  @@index([status, createdAt])
   @@index([createdAt])
   @@index([email])
   @@index([type])
@@ -99,22 +104,25 @@ model Lead {
 
 model SiteContent {
   id        String   @id @default(cuid())
-  key       String   @unique
+  key       String
+  locale    String   @default("fr-FR")
   value     Json
   updatedAt DateTime @updatedAt
+
+  @@unique([key, locale])
 }
 
 model RoiConfig {
-  id                    String   @id @default("default")
-  coefficient           Decimal  @db.Decimal(4, 3)
-  weeksPerYear          Int
-  minCollaborators      Int
-  maxCollaborators      Int
-  minHoursPerWeek       Int
-  maxHoursPerWeek       Int
-  defaultCollaborators  Int
-  defaultHoursPerWeek   Int
-  updatedAt             DateTime @updatedAt
+  id                   String   @id @default("default")
+  coefficient          Decimal  @db.Decimal(4, 3)
+  weeksPerYear         Int
+  minCollaborators     Int
+  maxCollaborators     Int
+  minHoursPerWeek      Int
+  maxHoursPerWeek      Int
+  defaultCollaborators Int
+  defaultHoursPerWeek  Int
+  updatedAt            DateTime @updatedAt
 }
 
 model WebhookConfig {
@@ -141,11 +149,11 @@ model AuditLog {
 }
 
 model AnalyticsEvent {
-  id        String              @id @default(cuid())
+  id        String             @id @default(cuid())
   type      AnalyticsEventType
   path      String
   sessionId String
-  createdAt DateTime            @default(now())
+  createdAt DateTime           @default(now())
 
   @@index([type, createdAt])
   @@index([sessionId])

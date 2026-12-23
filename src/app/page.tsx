@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import { AppMarquee } from "@/components/landing/AppMarquee";
 import { BeforeAfter } from "@/components/landing/BeforeAfter";
 import { BeforeAfterArrow } from "@/components/landing/BeforeAfterArrow";
@@ -17,7 +18,9 @@ import { Projects } from "@/components/landing/Projects";
 import { Quote } from "@/components/landing/Quote";
 import { RoiSimulator } from "@/components/landing/RoiSimulator";
 import { Services } from "@/components/landing/Services";
+import { JsonLd } from "@/components/seo/JsonLd";
 import { ScrollProgressBar } from "@/components/ui/MotionReveal";
+import { siteLocale, siteName, siteOgLocale } from "@/lib/site";
 import { getLandingData } from "@/server/landing";
 
 export const revalidate = 3600;
@@ -32,7 +35,7 @@ export async function generateMetadata(): Promise<Metadata> {
     alternates: {
       canonical: "/",
       languages: {
-        "fr-FR": "/",
+        [siteLocale]: "/",
         "x-default": "/",
       },
     },
@@ -43,9 +46,9 @@ export async function generateMetadata(): Promise<Metadata> {
     openGraph: {
       title,
       description,
-      locale: "fr_FR",
+      locale: siteOgLocale,
       type: "website",
-      siteName: "Kortex Digital",
+      siteName,
       url: "/",
     },
     twitter: {
@@ -59,20 +62,10 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function HomePage() {
   const data = await getLandingData();
 
-  const organizationJsonLd = {
-    "@context": "https://schema.org",
-    "@type": "Organization",
-    name: "Kortex Digital",
-    description: data.content.seo.description,
-  };
-
   return (
     <LeadModalProvider>
       <div className="page-dots min-h-screen">
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationJsonLd) }}
-        />
+        <JsonLd description={data.content.seo.description} />
 
         <a
           href="#main-content"
@@ -104,6 +97,7 @@ export default async function HomePage() {
         <Footer footer={data.content.footer} />
       </div>
       <DiagnosticModal />
+      <AnalyticsTracker />
     </LeadModalProvider>
   );
 }

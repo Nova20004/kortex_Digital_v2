@@ -3,6 +3,7 @@ import { Caveat, Inter, Patrick_Hand, Plus_Jakarta_Sans } from "next/font/google
 import { CookieBanner } from "@/components/ui/CookieBanner";
 import { MotionProvider } from "@/components/ui/MotionProvider";
 import { defaultContent } from "@/lib/content";
+import { siteName, siteOgLocale, siteUrl } from "@/lib/site";
 import "./globals.css";
 
 const inter = Inter({
@@ -32,13 +33,14 @@ const patrick = Patrick_Hand({
 });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(process.env.AUTH_URL || "http://localhost:3000"),
+  metadataBase: new URL(siteUrl),
   title: defaultContent.seo.title,
   description: defaultContent.seo.description,
   openGraph: {
     title: defaultContent.seo.title,
     description: defaultContent.seo.description,
-    locale: "fr_FR",
+    locale: siteOgLocale,
+    siteName,
     type: "website",
   },
 };

@@ -8,8 +8,7 @@ import { AppIcon, type AppIconName } from "@/components/landing/AppIcons";
 import { Sticker } from "@/components/landing/Decor";
 import { ProjectPreview } from "@/components/landing/ProjectPreview";
 import type { LandingProject, ProjectCategory } from "@/lib/content";
-
-type Filter = "ALL" | ProjectCategory;
+import { filterProjects, type ProjectFilter as Filter } from "@/lib/project-filters";
 
 const cardMotion: Variants = {
   hidden: { opacity: 0, y: 24, scale: 0.96 },
@@ -42,15 +41,17 @@ const stacks: Record<ProjectCategory, { label: string; icon: AppIconName }[]> = 
     { label: "Agent IA", icon: "agent" },
     { label: "Odoo API", icon: "crm" },
   ],
+  AI: [
+    { label: "Agent IA", icon: "agent" },
+    { label: "n8n", icon: "workflow" },
+    { label: "Odoo API", icon: "crm" },
+  ],
 };
 
 export function ProjectFilters({ projects }: { projects: LandingProject[] }) {
   const [filter, setFilter] = useState<Filter>("ALL");
 
-  const visible = useMemo(() => {
-    if (filter === "ALL") return projects;
-    return projects.filter((project) => project.category === filter);
-  }, [filter, projects]);
+  const visible = useMemo(() => filterProjects(projects, filter), [filter, projects]);
 
   return (
     <div>
@@ -151,6 +152,11 @@ export function ProjectFilters({ projects }: { projects: LandingProject[] }) {
         ))}
         </AnimatePresence>
       </motion.ul>
+      {visible.length === 0 ? (
+        <p role="status" className="mt-6 text-center text-sm text-[var(--color-text-muted)]">
+          Aucun cas client publié dans cette catégorie pour le moment.
+        </p>
+      ) : null}
     </div>
   );
 }
